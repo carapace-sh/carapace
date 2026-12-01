@@ -2,8 +2,8 @@ Set Shell "zsh"
 Source "../zsh.tape"
 Type `example special "p`
 Wait+Screen /special "p/
-Sleep 1
+WaitStable @250ms
 Tab@1
 Enter
-Sleep 2
+WaitStable @500ms
 Wait+Screen /ok/

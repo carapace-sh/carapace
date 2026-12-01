@@ -2,11 +2,11 @@ Set Shell "bash"
 Source "../bash.tape"
 Type "example >/dev/null "
 Wait+Screen /dev.null/
-Sleep 1
+WaitStable @250ms
 Tab@1 2
 Type "q"
 Type "ac"
-Sleep 1
+WaitStable @250ms
 Tab@1
-Sleep 2
+WaitStable @250ms
 Wait+Screen /\$\ example\ >\/dev\/null\ qac/

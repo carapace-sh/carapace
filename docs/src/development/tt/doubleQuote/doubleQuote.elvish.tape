@@ -2,8 +2,8 @@ Set Shell "elvish"
 Source "../elvish.tape"
 Type `example "ac"`
 Wait+Screen /example "ac"/
-Sleep 1
+WaitStable @250ms
 Tab@1
 Wait+Screen /example "action"/
-Sleep 2
+WaitStable @250ms
 Wait+Screen /\$\ example\ "action"/

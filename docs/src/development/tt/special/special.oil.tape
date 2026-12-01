@@ -2,7 +2,7 @@ Set Shell "osh"
 Source "../oil.tape"
 Type `example special p`
 Wait+Screen /special p/
-Sleep 1
+WaitStable @250ms
 Tab@1
 Enter
-Sleep 2
+WaitStable @500ms

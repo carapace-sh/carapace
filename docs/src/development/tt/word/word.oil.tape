@@ -2,9 +2,9 @@ Set Shell "osh"
 Source "../oil.tape"
 Type "example "
 Wait+Screen /(?m)example/
-Sleep 1
+WaitStable @250ms
 Tab@1 2
 Type "ac"
-Sleep 1
+WaitStable @250ms
 Tab@1
-Sleep 2
+WaitStable @250ms

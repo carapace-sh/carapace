@@ -2,6 +2,6 @@ Set Shell "osh"
 Source "../oil.tape"
 Type `example action embeddedP1 embeddedP2\ with\ `
 Wait+Screen /embeddedP2/
-Sleep 1
+WaitStable @250ms
 Tab@1
-Sleep 2
+WaitStable @250ms

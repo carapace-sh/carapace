@@ -4,14 +4,23 @@ import (
 	"os"
 
 	"github.com/carapace-sh/carapace/internal/config"
+	"github.com/carapace-sh/carapace/internal/env"
 	"github.com/carapace-sh/carapace/internal/shell/bash"
 	"github.com/carapace-sh/carapace/internal/shell/cmd_clink"
 	"github.com/carapace-sh/carapace/internal/shell/nushell"
+	"github.com/carapace-sh/carapace/internal/shell/zsh"
 	"github.com/carapace-sh/carapace/pkg/ps"
 	"github.com/spf13/cobra"
 )
 
 func complete(cmd *cobra.Command, args []string) (string, error) {
+	// zsh passes the command line through `CARAPACE_COMPLINE` instead of arguments
+	if len(args) > 0 && args[0] == "zsh" && env.Compline() != "" {
+		patched := zsh.Patch(args)
+		LOG.Printf("patching args to %#v", patched)
+		args = patched
+	}
+
 	switch len(args) {
 	case 0:
 		return Gen(cmd).Snippet(ps.DetermineShell())

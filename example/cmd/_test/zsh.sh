@@ -4,13 +4,7 @@ function _example_completion {
   local IFS=$'\n'
   local lines
 
-  lines="$(echo "${compline}''" | CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="$(hash -d)" xargs example _carapace zsh 2>/dev/null)"
-  if [ $? -eq 1 ]; then
-    lines="$(echo "${compline}'" | CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="$(hash -d)" xargs example _carapace zsh 2>/dev/null)"
-    if [ $? -eq 1 ]; then
-      lines="$(echo "${compline}\"" | CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="$(hash -d)" xargs example _carapace zsh 2>/dev/null)"
-    fi
-  fi
+  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="$(hash -d)" example _carapace zsh 2>/dev/null)"
 
   local zstyle message noprefix data
   IFS=$'\001' read -r -d '' zstyle message noprefix data <<<"${lines}"

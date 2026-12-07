@@ -10,7 +10,8 @@ Reference for [carapace](https://github.com/carapace-sh/carapace)'s xonsh comple
 | `internal/shell/xonsh/action.go` | Value formatting, JSON serialization, quoting/nospace logic |
 | `internal/shell/xonsh/style.go` | Style conversion from carapace format to xonsh `bg: fg:` format |
 | `internal/shell/shell.go` | Shared dispatch — message integration, nospace propagation, filtering |
-| `complete.go` | Entry point — no xonsh-specific patching (unlike bash/nushell/cmd-clink) |
+| `internal/shell/xonsh/patch.go` | `xonsh.Patch()` — re-lexes `CARAPACE_COMPLINE` into args |
+| `complete.go` | Entry point — `xonsh.Patch()` replaces args with words parsed from `CARAPACE_COMPLINE` |
 
 ## Xonsh Completion System Background
 
@@ -152,7 +153,7 @@ Runs a subprocess and returns `(stdout_bytes, not_found_bool)`. It:
 3. Executes the command via `subprocess.run`
 4. Returns the raw stdout bytes and a boolean indicating command-not-found
 
-Carapace uses `sub_proc_get_output` to invoke its own `_carapace` subcommand, passing command-line arguments and receiving JSON-formatted completions.
+Carapace uses `sub_proc_get_output` to invoke its own `_carapace` subcommand without command-line arguments — the raw compline is passed as the `CARAPACE_COMPLINE` environment variable and the JSON-formatted completions come back on stdout.
 
 ### Xonsh's Completion Pipeline
 
@@ -185,12 +186,9 @@ def _example_completer(context):
         from json import loads
         from xonsh.completers.tools import sub_proc_get_output, RichCompletion
 
-        def fix_prefix(s):
-            """quick fix for partially quoted prefix completion ('prefix',<TAB>)"""
-            return s.translate(str.maketrans('', '', '\'"'))
-
         output, _ = sub_proc_get_output(
-            'example', '_carapace', 'xonsh', *[a.value for a in context.args], fix_prefix(context.prefix)
+            'example', '_carapace', 'xonsh',
+            CARAPACE_COMPLINE=context.words_before_cursor + " " + context.raw_prefix,
         )
 
         try:
@@ -225,32 +223,18 @@ if context.completing_command('example'):
 
 Checks that the command being completed is `example`. Without this guard, the completer would attempt completion for any command, potentially interfering with other completers.
 
-**3. The `fix_prefix` helper**
-
-```python
-def fix_prefix(s):
-    """quick fix for partially quoted prefix completion ('prefix',<TAB>)"""
-    return s.translate(str.maketrans('', '', '\'"'))
-```
-
-**Why this is needed**: When the user types a partially quoted argument like `'prefix` and presses TAB, `context.prefix` may include the opening quote character. Carapace's traversal engine doesn't expect quote characters in the completion prefix — it needs the raw prefix without quotes to match against completion values. `fix_prefix` strips both single and double quote characters from the prefix.
-
-**4. Invoke carapace as a subprocess**
+**3. Invoke carapace as a subprocess**
 
 ```python
 output, _ = sub_proc_get_output(
-    'example', '_carapace', 'xonsh', *[a.value for a in context.args], fix_prefix(context.prefix)
+    'example', '_carapace', 'xonsh',
+    CARAPACE_COMPLINE=context.text_before_cursor,
 )
 ```
 
-This constructs the carapace command line:
-- `example` — the command executable
-- `_carapace` — carapace's hidden completion subcommand
-- `xonsh` — the target shell format
-- `*[a.value for a in context.args]` — the parsed argument values (unquoted, since `CommandArg.value` strips quotes)
-- `fix_prefix(context.prefix)` — the current prefix being completed, with quotes stripped
+The completer is invoked without command-line arguments — the raw compline (text up to the cursor, including any open quote like `'partial`) is reconstructed from `context.words_before_cursor` and `context.raw_prefix` (which includes the current word's opening quote — `context.text_before_cursor` alone would drop it) and passed through `CARAPACE_COMPLINE` instead, and `xonsh.Patch()` re-lexes it with `shlex.Complete(compline, shlex.Xonsh)` to obtain the arguments and current word.
 
-Key point: `context.args` provides `CommandArg` objects where `a.value` is the unquoted argument value. Xonsh's parser has already handled tokenization and quote stripping — no `xargs` is needed.
+This replaced the previous approach of passing `context.args` plus a `fix_prefix` helper that stripped quote characters from `context.prefix` (a workaround for partially quoted prefixes like `'prefix,<TAB>`). The lexer handles open quotes natively, so the workaround is gone. `sub_proc_get_output`'s extra keyword arguments become environment variables for the subprocess.
 
 **5. Parse JSON output into `RichCompletion` objects**
 
@@ -489,17 +473,9 @@ The snippet sets `append_closing_quote=False` to prevent xonsh from adding its o
 
 ### 2. Partially Quoted Prefix Completion
 
-**Problem**: When the user types `'partial` and presses TAB, `context.prefix` contains `'partial` — including the opening quote character. Carapace's traversal engine matches completion values against the raw prefix without quotes, so the quote character causes no matches.
+**Problem**: When the user types `'partial` and presses TAB, the current word contains the opening quote character. Carapace's traversal engine matches completion values against the unquoted current word, so the quote character causes no matches.
 
-**Solution**: The `fix_prefix` helper in the snippet strips quote characters from `context.prefix`:
-
-```python
-def fix_prefix(s):
-    """quick fix for partially quoted prefix completion ('prefix',<TAB>)"""
-    return s.translate(str.maketrans('', '', '\'"'))
-```
-
-The snippet passes `fix_prefix(context.prefix)` as the last argument to carapace.
+**Solution**: The raw command line is passed through `CARAPACE_COMPLINE` and `xonsh.Patch()` re-lexes it with `shlex.Complete(compline, shlex.Xonsh)` — the lexer handles open quotes natively and yields the unquoted current word.
 
 ### 3. Nospace (No Trailing Space)
 
@@ -566,6 +542,19 @@ The style string is always prefixed with `"bg-default fg-default "` to ensure bo
 **Problem**: Xonsh doesn't have a native message display API like zsh's `_message` or elvish's `edit:notify`.
 
 **Solution**: Carapace uses the shared `shell.Value()` dispatch in `internal/shell/shell.go`, which integrates messages as synthetic `RawValue` entries for shells without native message support. For xonsh, messages appear as regular completion candidates styled with `style.Carapace.Error` (red underline) or `style.Carapace.Usage` (italic), making them visible but not insertable.
+
+### 9. Trailing Escaped Space at the Cursor
+
+**Problem**: For input like `example action embeddedP1 embeddedP2\ with\ `, xonsh's `CompletionContextParser` and carapace-shlex disagree about the current word:
+
+- xonsh's parser keeps the escaped-space word **split and raw** (`embeddedP2\`, `with\` as separate args) and reports the cursor at a *new empty argument* (`arg_index` past the last arg, `prefix=''`, `raw_prefix=''`)
+- carapace-shlex decodes it the way the shell will execute it: one current word `embeddedP2 with ` (like bash, whose escape scenario completes by replacing the word)
+
+Carapace therefore finds the matching candidate (`embeddedP2 with space`). The **insertion** is imperfect though: the snippet sets `prefix_len=len(context.raw_prefix)`, which is `0` here, so xonsh replaces nothing and the quoted value is appended after the typed word — the recorded result is `embeddedP2\ with\ 'embeddedP2 with space'` (see the `escape` scenario's `escape.xonsh` recording).
+
+There is no `prefix_len` value that would strip the typed characters: xonsh's `raw_prefix` is decoded text and never covers backslash escapes. Fixing the insertion would require an upstream xonsh change (making `raw_prefix` escape-aware or exposing the raw token length).
+
+**History**: the pre-compline flow silently returned *no candidates* for this input — also accidental: the raw `embeddedP2\`/`with\` values were passed as positionals, shifted the slot accounting, and the embedded action produced nothing. Offering the correct candidate with the imperfect insertion was preferred over restoring the silence.
 
 ## Related Skills
 

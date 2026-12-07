@@ -106,7 +106,7 @@ func TestSnippetPowershell(t *testing.T) {
 	if !strings.Contains(s, `$_sub1_completer`) {
 		t.Error("missing completer variable")
 	}
-	if !strings.Contains(s, `($elems[0] -replace ('\.exe$', ''))`) {
+	if !strings.Contains(s, `($commandAst.GetCommandName() -replace ('\.exe$', ''))`) {
 		t.Error("missing exe replacement")
 	}
 }

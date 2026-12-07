@@ -8,12 +8,9 @@ def _example_completer(context):
         from json import loads
         from xonsh.completers.tools import sub_proc_get_output, RichCompletion
     
-        def fix_prefix(s):
-            """quick fix for partially quoted prefix completion ('prefix',<TAB>)"""
-            return s.translate(str.maketrans('', '', '\'"'))
-
         output, _ = sub_proc_get_output(
-            'example', '_carapace', 'xonsh', *[a.value for a in context.args], fix_prefix(context.prefix)
+            'example', '_carapace', 'xonsh',
+            CARAPACE_COMPLINE=context.words_before_cursor + " " + context.raw_prefix,
         )
 
         try:

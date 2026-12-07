@@ -2,6 +2,7 @@ package carapace
 
 import (
 	"os"
+	"strings"
 
 	"github.com/carapace-sh/carapace/internal/config"
 	"github.com/carapace-sh/carapace/internal/env"
@@ -59,6 +60,15 @@ func complete(cmd *cobra.Command, args []string) (string, error) {
 				}
 				LOG.Printf("patching args to %#v", patched)
 				args = patched
+			}
+		}
+	}
+
+	// reveal the hidden `_carapace` command when the current word starts with an underscore
+	if len(args) > 2 && strings.HasPrefix(args[2], "_") {
+		for _, sub := range cmd.Commands() {
+			if sub.Name() == "_carapace" {
+				sub.Hidden = false
 			}
 		}
 	}

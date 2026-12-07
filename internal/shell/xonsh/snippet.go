@@ -34,7 +34,7 @@ def _%[1]v_completer(context):
 
     output, _ = sub_proc_get_output(
         '%[2]v', context.command, '_carapace', 'xonsh',
-        CARAPACE_COMPLINE=context.text_before_cursor,
+        CARAPACE_COMPLINE=context.words_before_cursor + " " + context.raw_prefix,
     )
 
     try:
@@ -74,7 +74,7 @@ def _%v_completer(context):
     
         output, _ = sub_proc_get_output(
             %v,
-            CARAPACE_COMPLINE=context.text_before_cursor,
+            CARAPACE_COMPLINE=context.words_before_cursor + " " + context.raw_prefix,
         )
 
         try:

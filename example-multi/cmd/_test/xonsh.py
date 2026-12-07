@@ -12,7 +12,7 @@ def _example__multi_completer(context):
 
     output, _ = sub_proc_get_output(
         'example-multi', context.command, '_carapace', 'xonsh',
-        CARAPACE_COMPLINE=context.text_before_cursor,
+        CARAPACE_COMPLINE=context.words_before_cursor + " " + context.raw_prefix,
     )
 
     try:

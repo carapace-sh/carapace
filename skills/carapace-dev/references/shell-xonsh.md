@@ -188,7 +188,7 @@ def _example_completer(context):
 
         output, _ = sub_proc_get_output(
             'example', '_carapace', 'xonsh',
-            CARAPACE_COMPLINE=context.text_before_cursor,
+            CARAPACE_COMPLINE=context.words_before_cursor + " " + context.raw_prefix,
         )
 
         try:
@@ -232,7 +232,7 @@ output, _ = sub_proc_get_output(
 )
 ```
 
-The completer is invoked without command-line arguments — the raw compline (text up to the cursor, including any open quote like `'partial`) is passed through `CARAPACE_COMPLINE` instead, and `xonsh.Patch()` re-lexes it with `shlex.Complete(compline, shlex.Xonsh)` to obtain the arguments and current word.
+The completer is invoked without command-line arguments — the raw compline (text up to the cursor, including any open quote like `'partial`) is reconstructed from `context.words_before_cursor` and `context.raw_prefix` (which includes the current word's opening quote — `context.text_before_cursor` alone would drop it) and passed through `CARAPACE_COMPLINE` instead, and `xonsh.Patch()` re-lexes it with `shlex.Complete(compline, shlex.Xonsh)` to obtain the arguments and current word.
 
 This replaced the previous approach of passing `context.args` plus a `fix_prefix` helper that stripped quote characters from `context.prefix` (a workaround for partially quoted prefixes like `'prefix,<TAB>`). The lexer handles open quotes natively, so the workaround is gone. `sub_proc_get_output`'s extra keyword arguments become environment variables for the subprocess.
 

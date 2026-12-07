@@ -53,8 +53,8 @@ Each shell package has a `Snippet(cmd *cobra.Command) string` function that gene
 | **Nospace** | Global `compopt -o nospace` | Per-candidate suffix field | Inline `\001` indicator | Per-candidate space suffix in `_describe` values | **Not supported** | Per-candidate `CodeSuffix` | Trailing space in `value` field | Space baked into `Value` field | Trailing space in `CompletionText` |
 | **Style/color** | Not supported | Not supported (carapace doesn't emit styles) | Not supported | `zstyle list-colors` with `(#b)` patterns | Not supported | `styled` builtin via `ParseStyling` | Full 256-color + attr `{fg,bg,attr}` record | `bg: fg:` format with `ansi` prefix | SGR escape codes in `ListItemText` |
 | **Messages** | Integrated as styled values | Integrated as values | Integrated as values | Native `_message -r` | Integrated as `ERR` values | Native `edit:notify` | Integrated as `ERR` values | Integrated as styled values | Integrated as styled `ListItemText` |
-| **Go-side patching** | `bash.Patch()` (redirects + wordbreaks) | None | None | None | None | None | `nushell.Patch()` (open quotes) | None | None |
-| **Open-quote retry** | 3-stage snippet retry (`''`, `'"`, `"`) | `sed` + xargs | `sed` + xargs | 3-stage snippet retry (`''`, `'"`, `"`) | 3-stage snippet retry (`''`, `'"`, `"`) | Not needed (parser handles) | Not needed (parser handles) | `fix_prefix` strips quotes | Not needed (AST handles) |
+| **Go-side patching** | `bash.Patch()` (redirects + wordbreaks) | None | None | `zsh.Patch()` (re-lexes `CARAPACE_COMPLINE`) | None | None | `nushell.Patch()` (open quotes) | None | None |
+| **Open-quote retry** | 3-stage snippet retry (`''`, `'"`, `"`) | `sed` + xargs | `sed` + xargs | Not needed (lexer handles) | 3-stage snippet retry (`''`, `'"`, `"`) | Not needed (parser handles) | Not needed (parser handles) | `fix_prefix` strips quotes | Not needed (AST handles) |
 | **Description display** | COMP_TYPE=63 only | Always (tab-delimited) | Inline `(description)` | Right column via `_describe` | Pager column | Right column with `(description)` | Right column | Right column | `ListItemText` or `ToolTip` |
 | **Tag grouping** | Not supported | Not supported | Not supported | Native via `_describe -t` | Not supported | Not supported | Not supported | Not supported | Not supported |
 | **Flag merging** | Explicit only (`CARAPACE_MERGEFLAGS`) | Explicit only | Explicit only | **Implicit** (always merges) | Explicit only | Explicit only | Explicit only | Explicit only | Explicit only |
@@ -118,13 +118,14 @@ Each shell handles "no trailing space" differently:
 
 ## Go-Side Patching Comparison
 
-Only three shells require argument patching before traversal:
+Only four shells require argument patching before traversal:
 
 | Shell | Patch function | What it does |
 |-------|---------------|-------------|
 | Bash | `bash.Patch()` | Re-lexes `COMP_LINE` with carapace-shlex; strips redirects; extracts wordbreak prefix and COMP_TYPE as package globals; unsets COMP_* env vars |
 | Nushell | `nushell.Patch()` | Strips leading quotes (`"`, `'`) and backticks from args using `shlex.Split` |
 | Clink | `cmd_clink.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex; strips redirects |
+| Zsh | `zsh.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words (no redirect handling) |
 
 All other shells pass arguments directly to `traverse()` without patching.
 

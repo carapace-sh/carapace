@@ -13,7 +13,7 @@ import (
 
 const (
 	CARAPACE_COLOR              = "CARAPACE_COLOR"              // enable color
-	CARAPACE_COMPLINE           = "CARAPACE_COMPLINE"           // TODO
+	CARAPACE_COMPLINE           = "CARAPACE_COMPLINE"           // command line (words up to the cursor) passed by the shell
 	CARAPACE_COVERDIR           = "CARAPACE_COVERDIR"           // coverage directory for sandbox tests
 	CARAPACE_DESCRIPTION_LENGTH = "CARAPACE_DESCRIPTION_LENGTH" // maximum description length
 	CARAPACE_EXPERIMENTAL       = "CARAPACE_EXPERIMENTAL"       // enable experimental features

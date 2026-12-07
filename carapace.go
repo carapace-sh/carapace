@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/carapace-sh/carapace/internal/env"
 	"github.com/carapace-sh/carapace/internal/shell"
 	"github.com/carapace-sh/carapace/internal/shell/multi"
 	"github.com/carapace-sh/carapace/pkg/uid"
@@ -277,11 +278,14 @@ func (c Carapace) rewriteArgs(e *entry) {
 		} else {
 			// Shell format: binary binary _carapace <shell> [args...]
 			if len(os.Args) < 5 {
-				// Snippet request only
-				fmt.Println(multi.SingleSnippetOrEmpty(os.Args[3], exe, e.subcommandNames, e.defaultName, e.snippetFuncs))
-				os.Exit(0)
-			}
-			if isRootSubcommand(os.Args[4]) {
+				if env.Compline() == "" {
+					// Snippet request only
+					fmt.Println(multi.SingleSnippetOrEmpty(os.Args[3], exe, e.subcommandNames, e.defaultName, e.snippetFuncs))
+					os.Exit(0)
+				}
+				// Root-level completion — strip pseudo-subcommand and let rootCmd handle it
+				os.Args = append([]string{os.Args[0]}, os.Args[2:]...)
+			} else if isRootSubcommand(os.Args[4]) {
 				// Route to the actual subcommand
 				os.Args = append(
 					[]string{os.Args[0], os.Args[4], "_carapace", os.Args[3]},
@@ -296,7 +300,7 @@ func (c Carapace) rewriteArgs(e *entry) {
 
 	// Subcommand-level snippet request: binary <subcommand> _carapace [shell]
 	if len(os.Args) > 2 && isCompleterSubcommand(os.Args[1]) && os.Args[2] == "_carapace" {
-		if len(os.Args) < 5 {
+		if len(os.Args) < 5 && env.Compline() == "" {
 			shell := ""
 			if len(os.Args) > 3 {
 				shell = os.Args[3]

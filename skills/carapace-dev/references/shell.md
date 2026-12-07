@@ -47,7 +47,7 @@ Each shell package has a `Snippet(cmd *cobra.Command) string` function that gene
 
 | Feature | Bash | Bash BLE | Oil | Zsh | Fish | Elvish | Nushell | Xonsh | PowerShell |
 |---------|------|----------|-----|-----|------|--------|---------|-------|------------|
-| **Argument acquisition** | `COMP_LINE`/`COMP_POINT` env vars | `COMP_LINE`/`COMP_POINT` env vars | `COMP_LINE`/`COMP_POINT` env vars | `CARAPACE_COMPLINE` env var + `words` array | `CARAPACE_COMPLINE` env var (`$(commandline -cp)`) | `(all $arg)` rest param | `...$spans` spread | `CommandContext.args` + `sub_proc_get_output` | `$commandAst.CommandElements` |
+| **Argument acquisition** | `COMP_LINE`/`COMP_POINT` env vars | `COMP_LINE`/`COMP_POINT` env vars | `CARAPACE_COMPLINE` env var (from `COMP_LINE`/`COMP_POINT`) | `CARAPACE_COMPLINE` env var + `words` array | `CARAPACE_COMPLINE` env var (`$(commandline -cp)`) | `(all $arg)` rest param | `...$spans` spread | `CommandContext.args` + `sub_proc_get_output` | `$commandAst.CommandElements` |
 | **Registration** | `complete -o noquote -F func cmd` | `complete -F func_ble cmd` | `complete -F func cmd` | `compdef func cmd` + `compquote` guard | `complete -c 'cmd' -f -a '(func)' -r` | `edit:completion:arg-completer[cmd]` | Closure `let cmd_completer = {\|spans\| ...}` | `@contextual_command_completer` + `add_one_completer` | `Register-ArgumentCompleter -Native` |
 | **Output format** | `\001`-delimited nospace+values | Tab-delimited value/display with `\x1c` separators | Values with `\001` nospace indicator | `\001`-delimited zstyle+message+tag groups | Tab-separated `value\tdesc\n` | JSON `completion` with `complexCandidate` array | JSON `{value,display,description,style}` | JSON `{Value,Display,Description,Style}` | JSON `CompletionResult` array |
 | **Nospace** | Global `compopt -o nospace` | Per-candidate suffix field | Inline `\001` indicator | Per-candidate space suffix in `_describe` values | **Not supported** | Per-candidate `CodeSuffix` | Trailing space in `value` field | Space baked into `Value` field | Trailing space in `CompletionText` |
@@ -70,7 +70,7 @@ Each shell package has a `Snippet(cmd *cobra.Command) string` function that gene
 | **Nospace** | Built-in support | Per-candidate `appendchar` field |
 | **Style/color** | Not supported | Not supported |
 | **Go-side patching** | `tcsh.Patch()` (re-lexes `CARAPACE_COMPLINE`) | `cmd_clink.Patch()` (redirects via CARAPACE_COMPLINE) |
-| **Snippet** | `complete` with `CARAPACE_COMPLINE="$COMMAND_LINE"` | Lua function with `CARAPACE_COMPLINE` |
+| **Snippet** | `complete` with `env CARAPACE_COMPLINE="$COMMAND_LINE"` | Lua function with `CARAPACE_COMPLINE` |
 
 ### Export Format
 

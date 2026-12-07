@@ -1,7 +1,5 @@
 function _example_completion
-  set --local data
-  IFS='' set data (env CARAPACE_COMPLINE="$(commandline -cp)" example _carapace fish 2>/dev/null)
-  echo $data
+  CARAPACE_COMPLINE="$(commandline -cp)" example _carapace fish 2>/dev/null
 end
 
 complete -e example

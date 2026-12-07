@@ -26,9 +26,7 @@ func SnippetMulti(names []string, defaultName string, snippetFuncs string) strin
 		)
 	}
 	return fmt.Sprintf(`%[4]vfunction _%[1]v_completer
-  set --local data
-  IFS='' set data (env CARAPACE_COMPLINE="$(commandline -cp)" %[2]v $argv[1] _carapace fish 2>/dev/null)
-  echo $data
+  CARAPACE_COMPLINE="$(commandline -cp)" %[2]v $argv[1] _carapace fish 2>/dev/null
 end
 
 %v
@@ -47,9 +45,7 @@ func SnippetSingle(command string, explicitCommand bool) string {
 	}
 
 	return fmt.Sprintf(`function _%[1]v_completion
-  set --local data
-  IFS='' set data (env CARAPACE_COMPLINE="$(commandline -cp)" %[2]v 2>/dev/null)
-  echo $data
+  CARAPACE_COMPLINE="$(commandline -cp)" %[2]v 2>/dev/null
 end
 
 complete -e %[3]v

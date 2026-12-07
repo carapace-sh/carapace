@@ -7,10 +7,11 @@ Reference for [carapace](https://github.com/carapace-sh/carapace)'s bash BLE (Ba
 | File | Purpose |
 |------|---------|
 | `internal/shell/bash_ble/snippet.go` | BLE completion script generation (wraps regular bash snippet) |
+| `internal/shell/bash_ble/patch.go` | `bash_ble.Patch()` — re-lexes `CARAPACE_COMPLINE` into args |
 | `internal/shell/bash_ble/action.go` | BLE-specific value formatting with per-candidate suffix |
 | `internal/shell/bash/snippet.go` | Regular bash snippet (included in BLE snippet) |
-| `internal/shell/bash/patch.go` | COMP_LINE re-lexing, redirect filtering (shared with BLE) |
-| `complete.go` | Entry point — calls `bash.Patch()` for both bash and bash-ble |
+| `internal/shell/bash/patch.go` | COMP_LINE re-lexing, redirect filtering (regular bash only) |
+| `complete.go` | Entry point — `bash_ble.Patch()` replaces args with words parsed from `CARAPACE_COMPLINE` |
 
 ## BLE Background
 
@@ -31,7 +32,7 @@ _example_completion_ble() {
     local compline="${COMP_LINE:0:${COMP_POINT}}"
     local IFS=$'\n'
     local c
-    mapfile -t c < <(echo "$compline" | sed -e "s/ $/ ''/" -e 's/"/\"/g' | xargs example _carapace bash-ble)
+    mapfile -t c < <(CARAPACE_COMPLINE="$compline" example _carapace bash-ble)
     [[ "${c[*]}" == "" ]] && c=()
 
     local cand
@@ -54,8 +55,8 @@ Plus the regular bash snippet is prepended (for fallback).
 2. **BLE-specific options**: `compopt -o ble/no-default` prevents BLE's default completer; `bleopt complete_menu_style=desc` enables description display
 3. **Tab-delimited format**: Uses `cand%%$'\t'*` and `cand##*$'\t'` to split value and description on tab
 4. **Fallback**: If BLE is not attached (`${BLE_ATTACHED-}`), falls back to the regular bash completer
-5. **No COMP_TYPE/COMP_WORDBREAKS**: The BLE snippet doesn't export these — it uses `sed` + `xargs` instead of the 3-stage retry
-6. **No CARAPACE_COMPLINE**: The BLE completer doesn't pass it to `_carapace bash-ble`. Only the prepended bash fallback snippet sets it; `bash_ble.ActionRawValues()` emits unquoted values and relies on BLE to quote them at insertion time (its quote-insert system tracks the quoting context, including an open `'...'`)
+5. **No COMP_TYPE/COMP_WORDBREAKS**: The BLE branch doesn't export these — the raw compline is passed through `CARAPACE_COMPLINE` and re-lexed by `bash_ble.Patch()`
+6. **No quoting in output**: `bash_ble.ActionRawValues()` emits unquoted values and relies on BLE to quote them at insertion time (its quote-insert system tracks the quoting context, including an open `'...'`)
 
 ## BLE Value Format
 
@@ -102,14 +103,14 @@ User presses TAB
   → If BLE attached:
       1. Skip if auto-completion (comp_type check)
       2. Set ble/no-default and desc menu style
-      3. Build compline and call: echo "$compline" | sed | xargs cmd _carapace bash-ble
+      3. Build compline and call: CARAPACE_COMPLINE="$compline" cmd _carapace bash-ble
       4. Parse tab-separated output with \x1c fields
       5. Yield each candidate via ble/complete/cand/yield
   → If BLE not attached:
       → Fall back to regular bash completion
-  → carapace _carapace bash-ble subcommand receives args
+  → carapace _carapace bash-ble subcommand receives only the shell name as argument
   → complete() in complete.go detects shell=bash-ble
-  → bash.Patch(args) (same as regular bash)
+  → bash_ble.Patch(args) re-lexes CARAPACE_COMPLINE into args
   → traverse(cmd, patched_args[2:]) → resolve action + context
   → action.Invoke(context) → InvokedAction
   → InvokedAction.value("bash-ble", currentWord)

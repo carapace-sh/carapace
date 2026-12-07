@@ -36,7 +36,7 @@ _%[2]v_completer_ble() {
     local compline="${COMP_LINE:0:${COMP_POINT}}"
     local IFS=$'\n'
     local c
-    mapfile -t c < <(echo "$compline" | sed -e "s/ \$/ ''/" -e 's/"/\"/g' | xargs %[3]v "${command}" _carapace bash-ble)
+    mapfile -t c < <(CARAPACE_COMPLINE="$compline" %[3]v "${command}" _carapace bash-ble)
     [[ "${c[*]}" == "" ]] && c=() # fix for mapfile creating a non-empty array from empty command output
 
     local cand
@@ -81,7 +81,7 @@ _%[2]v_completion_ble() {
     local compline="${COMP_LINE:0:${COMP_POINT}}"
     local IFS=$'\n'
     local c
-    mapfile -t c < <(echo "$compline" | sed -e "s/ \$/ ''/" -e 's/"/\"/g' | xargs %[3]v)
+    mapfile -t c < <(CARAPACE_COMPLINE="$compline" %[3]v)
     [[ "${c[*]}" == "" ]] && c=() # fix for mapfile creating a non-empty array from empty command output
 
     local cand

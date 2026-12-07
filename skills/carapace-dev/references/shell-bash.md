@@ -63,13 +63,7 @@ _example_completion() {
 
   local nospace data compline="${COMP_LINE:0:${COMP_POINT}}"
 
-  data=$(echo "${compline}''" | CARAPACE_COMPLINE="${compline}" xargs example _carapace bash 2>/dev/null)
-  if [ $? -eq 1 ]; then
-    data=$(echo "${compline}'" | CARAPACE_COMPLINE="${compline}" xargs example _carapace bash 2>/dev/null)
-    if [ $? -eq 1 ]; then
-    	data=$(echo "${compline}\"" | CARAPACE_COMPLINE="${compline}" xargs example _carapace bash 2>/dev/null)
-    fi
-  fi
+  data=$(CARAPACE_COMPLINE="${compline}" example _carapace bash 2>/dev/null)
 
   IFS=$'\001' read -r -d '' nospace data <<<"${data}"
   mapfile -t COMPREPLY < <(echo "${data}")
@@ -91,17 +85,17 @@ The snippet exports `COMP_LINE`, `COMP_POINT`, `COMP_TYPE`, `COMP_WORDBREAKS` so
 
 **2. Compute `compline`**
 
-`compline="${COMP_LINE:0:${COMP_POINT}}"` extracts the command line up to the cursor position. Each `xargs` invocation passes it as `CARAPACE_COMPLINE` (per-command environment, like zsh) so the formatter can inspect the raw current word after `Patch()` unsets `COMP_*`. It is deliberately not exported, so it doesn't leak into the interactive shell environment.
+`compline="${COMP_LINE:0:${COMP_POINT}}"` extracts the command line up to the cursor position. It is passed as `CARAPACE_COMPLINE` (per-command environment, like zsh) so the completer receives the raw command line even though the invocation carries no arguments, and so the formatter can inspect the raw current word after `Patch()` unsets `COMP_*`. It is deliberately not exported, so it doesn't leak into the interactive shell environment.
 
-**3. Open-quote retry logic**
+**3. Invoke the completer with the command line as environment variable**
 
-The three-stage retry handles the **open-quote problem**:
+```bash
+data=$(CARAPACE_COMPLINE="${compline}" example _carapace bash 2>/dev/null)
+```
 
-1. `''` — close with empty single-quoted string (handles normal case and open single quote)
-2. `'"` — close with single quote then double quote (handles `'partial` case)
-3. `"` — close with double quote (handles `"partial` case)
+The completer binary is invoked directly without command-line arguments — the raw `compline` (including any open quote like `"partial_wor`) is passed through `CARAPACE_COMPLINE` instead of being piped through `xargs`.
 
-This ensures `xargs` can split the command line into individual arguments regardless of the quoting state.
+This replaced the previous approach of piping `compline` through `xargs` with a 3-stage retry (`''`, `'`, `"`) that progressively closed open quotes — `xargs` fails with exit status 1 on an unmatched quote and also drops empty words, which broke completion at an empty current word. The lexer handles open quotes natively and keeps the empty current word.
 
 **4. Parse nospace flag and data**
 
@@ -243,8 +237,8 @@ The `wordbreakPrefix` and `compType` globals set by `Patch()` are acknowledged a
 User presses TAB
   → Bash invokes _cmd_completion()
   → Snippet exports COMP_LINE/COMP_POINT/COMP_TYPE/COMP_WORDBREAKS
-  → Snippet constructs compline and calls: echo "${compline}''" | xargs cmd _carapace bash
-  → carapace _carapace subcommand receives args
+  → Snippet constructs compline and calls: CARAPACE_COMPLINE="${compline}" cmd _carapace bash
+  → carapace _carapace subcommand receives only the shell name as argument
   → complete() in complete.go detects shell=bash
   → bash.Patch(args):
       1. Reads COMP_LINE + COMP_POINT → compline

@@ -27,13 +27,7 @@ func SnippetMulti(names []string, defaultName string, snippetFuncs string) strin
 	}
 	return fmt.Sprintf(`%[4]vfunction _%[1]v_completer
   set --local data
-  IFS='' set data (echo (commandline -cp)'' | sed "s/ \$/ ''/" | xargs %[2]v $argv[1] _carapace fish 2>/dev/null)
-  if [ $status -eq 1 ]
-    IFS='' set data (echo (commandline -cp)"'" | sed "s/ \$/ ''/" | xargs %[2]v $argv[1] _carapace fish 2>/dev/null)
-    if [ $status -eq 1 ]
-      IFS='' set data (echo (commandline -cp)'"' | sed "s/ \$/ ''/" | xargs %[2]v $argv[1] _carapace fish 2>/dev/null)
-    end
-  end
+  IFS='' set data (env CARAPACE_COMPLINE="$(commandline -cp)" %[2]v $argv[1] _carapace fish 2>/dev/null)
   echo $data
 end
 
@@ -54,13 +48,7 @@ func SnippetSingle(command string, explicitCommand bool) string {
 
 	return fmt.Sprintf(`function _%[1]v_completion
   set --local data
-  IFS='' set data (echo (commandline -cp)'' | sed "s/ \$/ ''/" | xargs %[2]v 2>/dev/null)
-  if [ $status -eq 1 ]
-    IFS='' set data (echo (commandline -cp)"'" | sed "s/ \$/ ''/" | xargs %[2]v 2>/dev/null)
-    if [ $status -eq 1 ]
-      IFS='' set data (echo (commandline -cp)'"' | sed "s/ \$/ ''/" | xargs %[2]v 2>/dev/null)
-    end
-  end
+  IFS='' set data (env CARAPACE_COMPLINE="$(commandline -cp)" %[2]v 2>/dev/null)
   echo $data
 end
 

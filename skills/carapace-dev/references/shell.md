@@ -47,7 +47,7 @@ Each shell package has a `Snippet(cmd *cobra.Command) string` function that gene
 
 | Feature | Bash | Bash BLE | Oil | Zsh | Fish | Elvish | Nushell | Xonsh | PowerShell |
 |---------|------|----------|-----|-----|------|--------|---------|-------|------------|
-| **Argument acquisition** | `COMP_LINE`/`COMP_POINT` env vars | `COMP_LINE`/`COMP_POINT` env vars | `CARAPACE_COMPLINE` env var (from `COMP_LINE`/`COMP_POINT`) | `CARAPACE_COMPLINE` env var + `words` array | `CARAPACE_COMPLINE` env var (`$(commandline -cp)`) | `(all $arg)` rest param | `...$spans` spread | `CARAPACE_COMPLINE` env var (`context.text_before_cursor`) | `$commandAst.CommandElements` + `CARAPACE_COMPLINE` env var |
+| **Argument acquisition** | `COMP_LINE`/`COMP_POINT` env vars | `COMP_LINE`/`COMP_POINT` env vars | `CARAPACE_COMPLINE` env var (from `COMP_LINE`/`COMP_POINT`) | `CARAPACE_COMPLINE` env var + `words` array | `CARAPACE_COMPLINE` env var (`$(commandline -cp)`) | `(all $arg)` rest param | `...$spans` spread | `CARAPACE_COMPLINE` env var (`context.text_before_cursor`) | `CARAPACE_COMPLINE` env var (built from `$commandAst.CommandElements` extents) |
 | **Registration** | `complete -o noquote -F func cmd` | `complete -F func_ble cmd` | `complete -F func cmd` | `compdef func cmd` + `compquote` guard | `complete -c 'cmd' -f -a '(func)' -r` | `edit:completion:arg-completer[cmd]` | Closure `let cmd_completer = {\|spans\| ...}` | `@contextual_command_completer` + `add_one_completer` | `Register-ArgumentCompleter -Native` |
 | **Output format** | `\001`-delimited nospace+values | Tab-delimited value/display with `\x1c` separators | Values with `\001` nospace indicator | `\001`-delimited zstyle+message+tag groups | Tab-separated `value\tdesc\n` | JSON `completion` with `complexCandidate` array | JSON `{value,display,description,style}` | JSON `{Value,Display,Description,Style}` | JSON `CompletionResult` array |
 | **Nospace** | Global `compopt -o nospace` | Per-candidate suffix field | Inline `\001` indicator | Per-candidate space suffix in `_describe` values | **Not supported** | Per-candidate `CodeSuffix` | Trailing space in `value` field | Space baked into `Value` field | Trailing space in `CompletionText` |
@@ -128,7 +128,7 @@ Nine shells require argument patching before traversal:
 | Oil | `oil.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words |
 | Nushell | `nushell.Patch()` | Strips leading quotes (`"`, `'`) and backticks from args using `shlex.Split` |
 | Clink | `cmd_clink.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex; strips redirects |
-| Powershell | `powershell.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces only the current word (AST-derived elements stay) |
+| Powershell | `powershell.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words (AST only builds the compline) |
 | Tcsh | `tcsh.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words |
 | Xonsh | `xonsh.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words |
 | Zsh | `zsh.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words (no redirect handling) |

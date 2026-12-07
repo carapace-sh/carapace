@@ -18,29 +18,6 @@ Function _%v_completer {
     param($wordToComplete, $commandAst, $cursorPosition)
     $commandElements = $commandAst.CommandElements
 
-    # double quoted value works but seems single quoted needs some fixing (e.g. "example 'acti" -> "example acti")
-    $elems = @()
-    foreach ($_ in $commandElements) {
-      if ($_.Extent.StartOffset -gt $cursorPosition) {
-          break
-      }
-      $t = $_.Extent.Text
-      if ($_.Extent.EndOffset -gt $cursorPosition) {
-          $t = $t.Substring(0, $_.Extent.Text.get_Length() - ($_.Extent.EndOffset - $cursorPosition))
-      }
-
-      if ($t.Substring(0,1) -eq "'"){
-        $t = $t.Substring(1)
-      }
-      if ($t.get_Length() -gt 0 -and $t.Substring($t.get_Length()-1) -eq "'"){
-        $t = $t.Substring(0,$t.get_Length()-1)
-      }
-      if ($t.get_Length() -eq 0){
-        $t = '""'
-      }
-      $elems += $t.replace('` + "`" + `,', ',') # quick fix
-    }
-
     $compline = ''
     foreach ($_ in $commandElements) {
       if ($_.Extent.StartOffset -gt $cursorPosition) {
@@ -59,21 +36,12 @@ Function _%v_completer {
       $compline += ' ' * ($cursorPosition - $commandAst.Extent.EndOffset)
     }
 
-    $carapaceCompline = $env:CARAPACE_COMPLINE
     $env:CARAPACE_COMPLINE = $compline
     $completions = @(
-      if (!$wordToComplete) {
-        %v _carapace powershell $($elems| ForEach-Object {$_}) '' | ConvertFrom-Json | ForEach-Object { [CompletionResult]::new($_.CompletionText, $_.ListItemText.replace('` + "`" + `e[', "` + "`" + `e["), [CompletionResultType]::ParameterValue, $_.ToolTip.replace('` + "`" + `e[', "` + "`" + `e[")) }
-      } else {
-        %v _carapace powershell $($elems| ForEach-Object {$_}) | ConvertFrom-Json | ForEach-Object { [CompletionResult]::new($_.CompletionText, $_.ListItemText.replace('` + "`" + `e[', "` + "`" + `e["), [CompletionResultType]::ParameterValue, $_.ToolTip.replace('` + "`" + `e[', "` + "`" + `e[")) }
-      }
+      %v _carapace powershell | ConvertFrom-Json | ForEach-Object { [CompletionResult]::new($_.CompletionText, $_.ListItemText.replace('` + "`" + `e[', "` + "`" + `e["), [CompletionResultType]::ParameterValue, $_.ToolTip.replace('` + "`" + `e[', "` + "`" + `e[")) }
     )
 
-    if ($null -eq $carapaceCompline) {
-      Remove-Item Env:CARAPACE_COMPLINE -ErrorAction SilentlyContinue
-    } else {
-      $env:CARAPACE_COMPLINE = $carapaceCompline
-    }
+    Remove-Item Env:CARAPACE_COMPLINE -ErrorAction SilentlyContinue
 
     if ($completions.count -eq 0) {
       return "" # prevent default file completion
@@ -92,29 +60,6 @@ $_%[2]v_completion = {
     param($wordToComplete, $commandAst, $cursorPosition)
     $commandElements = $commandAst.CommandElements
 
-    # double quoted value works but seems single quoted needs some fixing (e.g. "example 'acti" -> "example acti")
-    $elems = @()
-    foreach ($_ in $commandElements) {
-      if ($_.Extent.StartOffset -gt $cursorPosition) {
-          break
-      }
-      $t = $_.Extent.Text
-      if ($_.Extent.EndOffset -gt $cursorPosition) {
-          $t = $t.Substring(0, $_.Extent.Text.get_Length() - ($_.Extent.EndOffset - $cursorPosition))
-      }
-
-      if ($t.Substring(0,1) -eq "'"){
-        $t = $t.Substring(1)
-      }
-      if ($t.get_Length() -gt 0 -and $t.Substring($t.get_Length()-1) -eq "'"){
-        $t = $t.Substring(0,$t.get_Length()-1)
-      }
-      if ($t.get_Length() -eq 0){
-        $t = '""'
-      }
-      $elems += $t.replace('` + "`" + `,', ',') # quick fix
-    }
-
     $compline = ''
     foreach ($_ in $commandElements) {
       if ($_.Extent.StartOffset -gt $cursorPosition) {
@@ -133,21 +78,12 @@ $_%[2]v_completion = {
       $compline += ' ' * ($cursorPosition - $commandAst.Extent.EndOffset)
     }
 
-    $carapaceCompline = $env:CARAPACE_COMPLINE
     $env:CARAPACE_COMPLINE = $compline
     $completions = @(
-      if (!$wordToComplete) {
-        %[1]v %[3]v _carapace powershell $($elems| ForEach-Object {$_}) '' | ConvertFrom-Json | ForEach-Object { [CompletionResult]::new($_.CompletionText, $_.ListItemText.replace('` + "`" + `e[', "` + "`" + `e["), [CompletionResultType]::ParameterValue, $_.ToolTip.replace('` + "`" + `e[', "` + "`" + `e[")) }
-      } else {
-        %[1]v %[3]v _carapace powershell $($elems| ForEach-Object {$_}) | ConvertFrom-Json | ForEach-Object { [CompletionResult]::new($_.CompletionText, $_.ListItemText.replace('` + "`" + `e[', "` + "`" + `e["), [CompletionResultType]::ParameterValue, $_.ToolTip.replace('` + "`" + `e[', "` + "`" + `e[")) }
-      }
+      %[1]v %[3]v _carapace powershell | ConvertFrom-Json | ForEach-Object { [CompletionResult]::new($_.CompletionText, $_.ListItemText.replace('` + "`" + `e[', "` + "`" + `e["), [CompletionResultType]::ParameterValue, $_.ToolTip.replace('` + "`" + `e[', "` + "`" + `e[")) }
     )
 
-    if ($null -eq $carapaceCompline) {
-      Remove-Item Env:CARAPACE_COMPLINE -ErrorAction SilentlyContinue
-    } else {
-      $env:CARAPACE_COMPLINE = $carapaceCompline
-    }
+    Remove-Item Env:CARAPACE_COMPLINE -ErrorAction SilentlyContinue
 
     if ($completions.count -eq 0) {
       return "" # prevent default file completion
@@ -167,28 +103,6 @@ $_%[1]v_completer = {
     param($wordToComplete, $commandAst, $cursorPosition)
     $commandElements = $commandAst.CommandElements
 
-    $elems = @()
-    foreach ($_ in $commandElements) {
-      if ($_.Extent.StartOffset -gt $cursorPosition) {
-          break
-      }
-      $t = $_.Extent.Text
-      if ($_.Extent.EndOffset -gt $cursorPosition) {
-          $t = $t.Substring(0, $_.Extent.Text.get_Length() - ($_.Extent.EndOffset - $cursorPosition))
-      }
-
-      if ($t.Substring(0,1) -eq "'"){
-        $t = $t.Substring(1)
-      }
-      if ($t.get_Length() -gt 0 -and $t.Substring($t.get_Length()-1) -eq "'"){
-        $t = $t.Substring(0,$t.get_Length()-1)
-      }
-      if ($t.get_Length() -eq 0){
-        $t = '""'
-      }
-      $elems += $t.replace('` + "`" + `,', ',') # quick fix
-    }
-
     $compline = ''
     foreach ($_ in $commandElements) {
       if ($_.Extent.StartOffset -gt $cursorPosition) {
@@ -207,21 +121,12 @@ $_%[1]v_completer = {
       $compline += ' ' * ($cursorPosition - $commandAst.Extent.EndOffset)
     }
 
-    $carapaceCompline = $env:CARAPACE_COMPLINE
     $env:CARAPACE_COMPLINE = $compline
     $completions = @(
-      if (!$wordToComplete) {
-        %[2]v ($elems[0] -replace ('\.exe$', '')) _carapace powershell $($elems| ForEach-Object {$_}) '' | ConvertFrom-Json | ForEach-Object { [CompletionResult]::new($_.CompletionText, $_.ListItemText.replace('` + "`" + `e[', "` + "`" + `e["), [CompletionResultType]::ParameterValue, $_.ToolTip.replace('` + "`" + `e[', "` + "`" + `e[")) }
-      } else {
-        %[2]v ($elems[0] -replace ('\.exe$', '')) _carapace powershell $($elems| ForEach-Object {$_}) | ConvertFrom-Json | ForEach-Object { [CompletionResult]::new($_.CompletionText, $_.ListItemText.replace('` + "`" + `e[', "` + "`" + `e["), [CompletionResultType]::ParameterValue, $_.ToolTip.replace('` + "`" + `e[', "` + "`" + `e[")) }
-      }
+      %[2]v ($commandAst.GetCommandName() -replace ('\.exe$', '')) _carapace powershell | ConvertFrom-Json | ForEach-Object { [CompletionResult]::new($_.CompletionText, $_.ListItemText.replace('` + "`" + `e[', "` + "`" + `e["), [CompletionResultType]::ParameterValue, $_.ToolTip.replace('` + "`" + `e[', "` + "`" + `e[")) }
     )
 
-    if ($null -eq $carapaceCompline) {
-      Remove-Item Env:CARAPACE_COMPLINE -ErrorAction SilentlyContinue
-    } else {
-      $env:CARAPACE_COMPLINE = $carapaceCompline
-    }
+    Remove-Item Env:CARAPACE_COMPLINE -ErrorAction SilentlyContinue
 
     if ($completions.count -eq 0) {
       return "" # prevent default file completion
@@ -273,7 +178,6 @@ func SnippetSingle(command string, explicitCommand bool) string {
 
 	return fmt.Sprintf(snippetOriginal,
 		sanitize(command),
-		shlex.Quote(uid.Executable(), shlex.Powershell),
 		shlex.Quote(uid.Executable(), shlex.Powershell),
 		sanitize(command),
 		shlex.Escape(command, shlex.Powershell),

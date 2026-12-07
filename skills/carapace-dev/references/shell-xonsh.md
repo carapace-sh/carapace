@@ -543,6 +543,19 @@ The style string is always prefixed with `"bg-default fg-default "` to ensure bo
 
 **Solution**: Carapace uses the shared `shell.Value()` dispatch in `internal/shell/shell.go`, which integrates messages as synthetic `RawValue` entries for shells without native message support. For xonsh, messages appear as regular completion candidates styled with `style.Carapace.Error` (red underline) or `style.Carapace.Usage` (italic), making them visible but not insertable.
 
+### 9. Trailing Escaped Space at the Cursor
+
+**Problem**: For input like `example action embeddedP1 embeddedP2\ with\ `, xonsh's `CompletionContextParser` and carapace-shlex disagree about the current word:
+
+- xonsh's parser keeps the escaped-space word **split and raw** (`embeddedP2\`, `with\` as separate args) and reports the cursor at a *new empty argument* (`arg_index` past the last arg, `prefix=''`, `raw_prefix=''`)
+- carapace-shlex decodes it the way the shell will execute it: one current word `embeddedP2 with ` (like bash, whose escape scenario completes by replacing the word)
+
+Carapace therefore finds the matching candidate (`embeddedP2 with space`). The **insertion** is imperfect though: the snippet sets `prefix_len=len(context.raw_prefix)`, which is `0` here, so xonsh replaces nothing and the quoted value is appended after the typed word — the recorded result is `embeddedP2\ with\ 'embeddedP2 with space'` (see the `escape` scenario's `escape.xonsh` recording).
+
+There is no `prefix_len` value that would strip the typed characters: xonsh's `raw_prefix` is decoded text and never covers backslash escapes. Fixing the insertion would require an upstream xonsh change (making `raw_prefix` escape-aware or exposing the raw token length).
+
+**History**: the pre-compline flow silently returned *no candidates* for this input — also accidental: the raw `embeddedP2\`/`with\` values were passed as positionals, shifted the slot accounting, and the embedded action produced nothing. Offering the correct candidate with the imperfect insertion was preferred over restoring the silence.
+
 ## Related Skills
 
 - **references/shell.md** — cross-shell feature comparison and shared dispatch

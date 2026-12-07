@@ -12,7 +12,9 @@ import (
 	"github.com/carapace-sh/carapace/internal/shell/fish"
 	"github.com/carapace-sh/carapace/internal/shell/nushell"
 	"github.com/carapace-sh/carapace/internal/shell/oil"
+	"github.com/carapace-sh/carapace/internal/shell/powershell"
 	"github.com/carapace-sh/carapace/internal/shell/tcsh"
+	"github.com/carapace-sh/carapace/internal/shell/xonsh"
 	"github.com/carapace-sh/carapace/internal/shell/zsh"
 	"github.com/carapace-sh/carapace/pkg/ps"
 	"github.com/spf13/cobra"
@@ -44,7 +46,7 @@ func complete(cmd *cobra.Command, args []string) (string, error) {
 				}
 				return ActionMessage(err.Error()).Invoke(context).value(args[0], args[len(args)-1]), nil
 			}
-		case "bash-ble", "fish", "oil", "tcsh":
+		case "bash-ble", "fish", "oil", "powershell", "tcsh", "xonsh":
 			// these shells pass the command line through `CARAPACE_COMPLINE` instead of arguments
 			if env.Compline() != "" {
 				var patched []string
@@ -55,8 +57,12 @@ func complete(cmd *cobra.Command, args []string) (string, error) {
 					patched = fish.Patch(args)
 				case "oil":
 					patched = oil.Patch(args)
+				case "powershell":
+					patched = powershell.Patch(args)
 				case "tcsh":
 					patched = tcsh.Patch(args)
+				case "xonsh":
+					patched = xonsh.Patch(args)
 				}
 				LOG.Printf("patching args to %#v", patched)
 				args = patched

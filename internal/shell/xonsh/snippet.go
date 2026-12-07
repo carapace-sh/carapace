@@ -32,12 +32,9 @@ def _%[1]v_completer(context):
     from json import loads
     from xonsh.completers.tools import sub_proc_get_output, RichCompletion
 
-    def fix_prefix(s):
-        """quick fix for partially quoted prefix completion ('prefix',<TAB>)"""
-        return s.translate(str.maketrans('', '', '\'"'))
-
     output, _ = sub_proc_get_output(
-        '%[2]v', context.command, '_carapace', 'xonsh', *[a.value for a in context.args], fix_prefix(context.prefix)
+        '%[2]v', context.command, '_carapace', 'xonsh',
+        CARAPACE_COMPLINE=context.text_before_cursor,
     )
 
     try:
@@ -75,12 +72,9 @@ def _%v_completer(context):
         from json import loads
         from xonsh.completers.tools import sub_proc_get_output, RichCompletion
     
-        def fix_prefix(s):
-            """quick fix for partially quoted prefix completion ('prefix',<TAB>)"""
-            return s.translate(str.maketrans('', '', '\'"'))
-
         output, _ = sub_proc_get_output(
-            %v, *[a.value for a in context.args], fix_prefix(context.prefix)
+            %v,
+            CARAPACE_COMPLINE=context.text_before_cursor,
         )
 
         try:

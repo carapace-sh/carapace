@@ -7,9 +7,10 @@ Reference for [carapace](https://github.com/carapace-sh/carapace)'s PowerShell c
 | File | Purpose |
 |------|---------|
 | `internal/shell/powershell/snippet.go` | PowerShell completion script generation (`Register-ArgumentCompleter -Native`) |
+| `internal/shell/powershell/patch.go` | `powershell.Patch()` — replaces the current word with the one re-lexed from `CARAPACE_COMPLINE` |
 | `internal/shell/powershell/action.go` | Value formatting, JSON `completionResult` serialization, SGR styling, nospace |
 | `internal/shell/shell.go` | Shared dispatch — message integration, nospace propagation, filtering |
-| `complete.go` | Entry point — no PowerShell-specific patching (unlike bash/nushell/cmd-clink) |
+| `complete.go` | Entry point — `powershell.Patch()` replaces the current word with the one re-lexed from `CARAPACE_COMPLINE` |
 | `pkg/ps/ps.go` | Shell detection — maps `powershell`/`pwsh` process names to `"powershell"` |
 
 ## PowerShell Completion System Background
@@ -237,7 +238,20 @@ After stripping quotes, a token that was just `''` (empty single-quoted string) 
 
 **6. Build the carapace command with two branches**
 
+Before the invocation, the raw command line up to the cursor is computed from the AST element texts (last element truncated at the cursor, padded with spaces up to the cursor position) and passed through `CARAPACE_COMPLINE` (saved and restored around the invocation, since PowerShell has no per-command environment):
+
 ```powershell
+$compline = ''
+foreach ($_ in $commandElements) {
+  ...
+  $compline += $t   # raw (unstripped) element texts
+}
+if ($cursorPosition -gt $commandAst.Extent.EndOffset) {
+  $compline += ' ' * ($cursorPosition - $commandAst.Extent.EndOffset)
+}
+
+$carapaceCompline = $env:CARAPACE_COMPLINE
+$env:CARAPACE_COMPLINE = $compline
 $completions = @(
   if (!$wordToComplete) {
     example _carapace powershell $($elems| ForEach-Object {$_}) '' | ConvertFrom-Json | ...
@@ -245,12 +259,19 @@ $completions = @(
     example _carapace powershell $($elems| ForEach-Object {$_}) | ConvertFrom-Json | ...
   }
 )
+if ($null -eq $carapaceCompline) {
+  Remove-Item Env:CARAPACE_COMPLINE -ErrorAction SilentlyContinue
+} else {
+  $env:CARAPACE_COMPLINE = $carapaceCompline
+}
 ```
 
 Two branches based on `$wordToComplete`:
 
 - **Empty word (`!$wordToComplete`)**: Appends an empty string `''` as the last argument. This tells carapace that the cursor is at a new argument position (nothing has been typed yet), so carapace should suggest all valid values for that position
 - **Non-empty word**: Passes only the parsed elements. The last element (truncated by cursor position) is the partial word being completed, which carapace uses for prefix filtering
+
+`powershell.Patch()` then replaces the current word (last argument) with the one re-lexed from `CARAPACE_COMPLINE` via `shlex.Complete(compline, shlex.Powershell)` — the lexer handles open and partially quoted current words (e.g. `"embeddedP2 with `, `'embeddedP2 with `) instead of the AST's quote-stripped approximation. The AST-derived elements for the arguments are kept, since PowerShell's parser is more accurate than re-lexing for its own syntax (subexpressions, splatting, etc.). The quoting state of the current word is also used by the formatter to wrap values properly (e.g. `"embeddedP2 with ` completes to `"embeddedP2 with space"`)
 
 `$($elems| ForEach-Object {$_})` expands the `$elems` array into individual arguments on the command line. This is PowerShell's equivalent of `"${array[@]}"` in bash — it prevents the array from being passed as a single comma-separated string.
 
@@ -306,7 +327,7 @@ if runtime.GOOS == "windows" {
 
 ## No PowerShell-Side Patching
 
-Unlike bash (which needs `bash.Patch()` for redirect filtering and COMP_WORDBREAKS handling), PowerShell requires **no Go-side argument patching** in `complete.go`. The PowerShell snippet handles all argument pre-processing client-side:
+The PowerShell snippet handles most argument pre-processing client-side via the AST. `powershell.Patch()` only replaces the current word with the one re-lexed from `CARAPACE_COMPLINE` — the AST-derived elements stay untouched:
 
 | Problem | Bash | PowerShell |
 |---------|------|------------|
@@ -341,9 +362,9 @@ This is unique to PowerShell — no other shell has this constraint.
 
 ### Edge Case 2: Single-Quoted Arguments Need Quote Stripping
 
-**Problem**: When the user types `example 'partial_wor⇥`, PowerShell's AST includes the single quotes in `Extent.Text` (e.g., `'partial_wor`). If carapace receives `'partial_wor` as the completion prefix, it won't match candidates that start with `partial_wor` — the quote breaks prefix matching.
+**Problem**: PowerShell's AST includes the quotes in `Extent.Text` (e.g., `'partial_wor` for an open single quote). If carapace receives the quoted text as the completion prefix, it won't match candidates that start with the unquoted value — the quote breaks prefix matching.
 
-**Carapace's solution**: The snippet strips leading and trailing single quotes from each token:
+**Carapace's solution**: The snippet strips leading and trailing single quotes from the AST tokens, and the current word additionally comes from re-lexing the raw compline (`powershell.Patch()`), which handles open and partially quoted current words natively. The formatter wraps values according to the current word's quoting state (single or double quotes), so `"embeddedP2 with ` completes to `"embeddedP2 with space"` and partially quoted words like `"embeddedP2 w"i` keep their quote style:
 
 ```powershell
 if ($t.Substring(0,1) -eq "'"){
@@ -354,7 +375,7 @@ if ($t.get_Length() -gt 0 -and $t.Substring($t.get_Length()-1) -eq "'"){
 }
 ```
 
-Double-quoted strings don't need this treatment — they "just work" through the AST parser.
+Double-quoted argument values still keep their quotes in the AST elements (only the current word is re-lexed from the compline).
 
 ### Edge Case 3: Empty Arguments After Quote Stripping
 

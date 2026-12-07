@@ -30,13 +30,7 @@ func SnippetMulti(names []string, defaultName string, snippetFuncs string) strin
   local nospace data compline="${COMP_LINE:0:${COMP_POINT}}"
   local command="${COMP_WORDS[0]}"
 
-  data=$(echo "${compline}''" | CARAPACE_COMPLINE="${compline}" xargs %[2]v "${command}" _carapace bash 2>/dev/null)
-  if [ $? -eq 1 ]; then
-    data=$(echo "${compline}'" | CARAPACE_COMPLINE="${compline}" xargs %[2]v "${command}" _carapace bash 2>/dev/null)
-    if [ $? -eq 1 ]; then
-    	data=$(echo "${compline}\"" | CARAPACE_COMPLINE="${compline}" xargs %[2]v "${command}" _carapace bash 2>/dev/null)
-    fi
-  fi
+  data=$(CARAPACE_COMPLINE="${compline}" %[2]v "${command}" _carapace bash 2>/dev/null)
 
   IFS=$'\001' read -r -d '' nospace data <<<"${data}"
   mapfile -t COMPREPLY < <(echo "${data}")
@@ -71,13 +65,7 @@ _%[1]v_completion() {
 
   local nospace data compline="${COMP_LINE:0:${COMP_POINT}}"
 
-  data=$(echo "${compline}''" | CARAPACE_COMPLINE="${compline}" xargs %[2]v 2>/dev/null)
-  if [ $? -eq 1 ]; then
-    data=$(echo "${compline}'" | CARAPACE_COMPLINE="${compline}" xargs %[2]v 2>/dev/null)
-    if [ $? -eq 1 ]; then
-    	data=$(echo "${compline}\"" | CARAPACE_COMPLINE="${compline}" xargs %[2]v 2>/dev/null)
-    fi
-  fi
+  data=$(CARAPACE_COMPLINE="${compline}" %[2]v 2>/dev/null)
 
   IFS=$'\001' read -r -d '' nospace data <<<"${data}"
   mapfile -t COMPREPLY < <(echo "${data}")

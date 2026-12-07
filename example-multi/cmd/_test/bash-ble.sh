@@ -8,13 +8,7 @@ _example-multi_completer() {
   local nospace data compline="${COMP_LINE:0:${COMP_POINT}}"
   local command="${COMP_WORDS[0]}"
 
-  data=$(echo "${compline}''" | CARAPACE_COMPLINE="${compline}" xargs example-multi "${command}" _carapace bash 2>/dev/null)
-  if [ $? -eq 1 ]; then
-    data=$(echo "${compline}'" | CARAPACE_COMPLINE="${compline}" xargs example-multi "${command}" _carapace bash 2>/dev/null)
-    if [ $? -eq 1 ]; then
-    	data=$(echo "${compline}\"" | CARAPACE_COMPLINE="${compline}" xargs example-multi "${command}" _carapace bash 2>/dev/null)
-    fi
-  fi
+  data=$(CARAPACE_COMPLINE="${compline}" example-multi "${command}" _carapace bash 2>/dev/null)
 
   IFS=$'\001' read -r -d '' nospace data <<<"${data}"
   mapfile -t COMPREPLY < <(echo "${data}")
@@ -38,7 +32,7 @@ _example-multi_completer_ble() {
     local compline="${COMP_LINE:0:${COMP_POINT}}"
     local IFS=$'\n'
     local c
-    mapfile -t c < <(echo "$compline" | sed -e "s/ \$/ ''/" -e 's/"/\"/g' | xargs example-multi "${command}" _carapace bash-ble)
+    mapfile -t c < <(CARAPACE_COMPLINE="$compline" example-multi "${command}" _carapace bash-ble)
     [[ "${c[*]}" == "" ]] && c=() # fix for mapfile creating a non-empty array from empty command output
 
     local cand

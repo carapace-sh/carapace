@@ -39,7 +39,7 @@ Each shell package has a `Snippet(cmd *cobra.Command) string` function that gene
 
 - Registers the command with the shell's completion system
 - Sets up the callback to invoke `carapace` with the correct arguments
-- Handles retry logic (appending `''`, `'`, `"` for open-quote scenarios)
+- Passes the command line (words up to the cursor) through `CARAPACE_COMPLINE` or `COMP_LINE` instead of as arguments
 
 ## Cross-Shell Feature Comparison
 
@@ -47,20 +47,20 @@ Each shell package has a `Snippet(cmd *cobra.Command) string` function that gene
 
 | Feature | Bash | Bash BLE | Oil | Zsh | Fish | Elvish | Nushell | Xonsh | PowerShell |
 |---------|------|----------|-----|-----|------|--------|---------|-------|------------|
-| **Argument acquisition** | `COMP_LINE`/`COMP_POINT` env vars | `COMP_LINE`/`COMP_POINT` env vars | `COMP_LINE`/`COMP_POINT` env vars | `CARAPACE_COMPLINE` env var + `words` array | `commandline -cp` + `xargs` | `(all $arg)` rest param | `...$spans` spread | `CommandContext.args` + `sub_proc_get_output` | `$commandAst.CommandElements` |
+| **Argument acquisition** | `COMP_LINE`/`COMP_POINT` env vars | `COMP_LINE`/`COMP_POINT` env vars | `CARAPACE_COMPLINE` env var (from `COMP_LINE`/`COMP_POINT`) | `CARAPACE_COMPLINE` env var + `words` array | `CARAPACE_COMPLINE` env var (`$(commandline -cp)`) | `(all $arg)` rest param | `...$spans` spread | `CommandContext.args` + `sub_proc_get_output` | `$commandAst.CommandElements` |
 | **Registration** | `complete -o noquote -F func cmd` | `complete -F func_ble cmd` | `complete -F func cmd` | `compdef func cmd` + `compquote` guard | `complete -c 'cmd' -f -a '(func)' -r` | `edit:completion:arg-completer[cmd]` | Closure `let cmd_completer = {\|spans\| ...}` | `@contextual_command_completer` + `add_one_completer` | `Register-ArgumentCompleter -Native` |
 | **Output format** | `\001`-delimited nospace+values | Tab-delimited value/display with `\x1c` separators | Values with `\001` nospace indicator | `\001`-delimited zstyle+message+tag groups | Tab-separated `value\tdesc\n` | JSON `completion` with `complexCandidate` array | JSON `{value,display,description,style}` | JSON `{Value,Display,Description,Style}` | JSON `CompletionResult` array |
 | **Nospace** | Global `compopt -o nospace` | Per-candidate suffix field | Inline `\001` indicator | Per-candidate space suffix in `_describe` values | **Not supported** | Per-candidate `CodeSuffix` | Trailing space in `value` field | Space baked into `Value` field | Trailing space in `CompletionText` |
 | **Style/color** | Not supported | Not supported (carapace doesn't emit styles) | Not supported | `zstyle list-colors` with `(#b)` patterns | Not supported | `styled` builtin via `ParseStyling` | Full 256-color + attr `{fg,bg,attr}` record | `bg: fg:` format with `ansi` prefix | SGR escape codes in `ListItemText` |
 | **Messages** | Integrated as styled values | Integrated as values | Integrated as values | Native `_message -r` | Integrated as `ERR` values | Native `edit:notify` | Integrated as `ERR` values | Integrated as styled values | Integrated as styled `ListItemText` |
-| **Go-side patching** | `bash.Patch()` (redirects + wordbreaks) | None | None | `zsh.Patch()` (re-lexes `CARAPACE_COMPLINE`) | None | None | `nushell.Patch()` (open quotes) | None | None |
-| **Open-quote retry** | 3-stage snippet retry (`''`, `'"`, `"`) | `sed` + xargs | `sed` + xargs | Not needed (lexer handles) | 3-stage snippet retry (`''`, `'"`, `"`) | Not needed (parser handles) | Not needed (parser handles) | `fix_prefix` strips quotes | Not needed (AST handles) |
+| **Go-side patching** | `bash.Patch()` (redirects + wordbreaks) | `bash_ble.Patch()` (re-lexes `CARAPACE_COMPLINE`) | `oil.Patch()` (re-lexes `CARAPACE_COMPLINE`) | `zsh.Patch()` (re-lexes `CARAPACE_COMPLINE`) | `fish.Patch()` (re-lexes `CARAPACE_COMPLINE`) | None | `nushell.Patch()` (open quotes) | None | None |
+| **Open-quote retry** | Not needed (lexer handles) | Not needed (lexer handles) | Not needed (lexer handles) | Not needed (lexer handles) | Not needed (lexer handles) | Not needed (parser handles) | Not needed (parser handles) | `fix_prefix` strips quotes | Not needed (AST handles) |
 | **Description display** | COMP_TYPE=63 only | Always (tab-delimited) | Inline `(description)` | Right column via `_describe` | Pager column | Right column with `(description)` | Right column | Right column | `ListItemText` or `ToolTip` |
 | **Tag grouping** | Not supported | Not supported | Not supported | Native via `_describe -t` | Not supported | Not supported | Not supported | Not supported | Not supported |
 | **Flag merging** | Explicit only (`CARAPACE_MERGEFLAGS`) | Explicit only | Explicit only | **Implicit** (always merges) | Explicit only | Explicit only | Explicit only | Explicit only | Explicit only |
 | **Named directories** | Not supported | Not supported | Not supported | Supported via `hash -d` | Not supported | Not supported | Not supported | Not supported | Not supported |
 | **Homedir expansion (`~user`)** | Values keep `~user/` prefix (leading `~` unescaped) | Same as bash | Raw prefix pass-through | Values keep `~user/` prefix, `~` unescaped in `quoteValue` | Raw prefix pass-through (builtin truncates trailing separator at insertion) | Raw prefix pass-through | Leading `~` kept outside quotes | Raw prefix pass-through | Not supported (no `~user` expansion, pwsh expands only `~/`) |
-| **Extra env vars** | `COMP_LINE`, `COMP_POINT`, `COMP_TYPE`, `COMP_WORDBREAKS`, `CARAPACE_COMPLINE` | Same as bash | `COMP_LINE`, `COMP_POINT` | `CARAPACE_COMPLINE`, `CARAPACE_ZSH_HASH_DIRS` | None | None | None | None | None |
+| **Extra env vars** | `COMP_LINE`, `COMP_POINT`, `COMP_TYPE`, `COMP_WORDBREAKS`, `CARAPACE_COMPLINE` | Same as bash | `COMP_LINE`, `COMP_POINT`, `CARAPACE_COMPLINE` | `CARAPACE_COMPLINE`, `CARAPACE_ZSH_HASH_DIRS` | `CARAPACE_COMPLINE` | None | None | None | None |
 
 ### Secondary Shells
 
@@ -69,8 +69,8 @@ Each shell package has a `Snippet(cmd *cobra.Command) string` function that gene
 | **Output format** | Values on lines, backslash-escaped | Tab-delimited `value\tdisplay\tdesc\tsuffix` |
 | **Nospace** | Built-in support | Per-candidate `appendchar` field |
 | **Style/color** | Not supported | Not supported |
-| **Go-side patching** | None | `cmd_clink.Patch()` (redirects via CARAPACE_COMPLINE) |
-| **Snippet** | `complete` with `$COMMAND_LINE` | Lua function with `CARAPACE_COMPLINE` |
+| **Go-side patching** | `tcsh.Patch()` (re-lexes `CARAPACE_COMPLINE`) | `cmd_clink.Patch()` (redirects via CARAPACE_COMPLINE) |
+| **Snippet** | `complete` with `env CARAPACE_COMPLINE="$COMMAND_LINE"` | Lua function with `CARAPACE_COMPLINE` |
 
 ### Export Format
 
@@ -118,16 +118,20 @@ Each shell handles "no trailing space" differently:
 
 ## Go-Side Patching Comparison
 
-Only four shells require argument patching before traversal:
+Eight shells require argument patching before traversal:
 
 | Shell | Patch function | What it does |
 |-------|---------------|-------------|
 | Bash | `bash.Patch()` | Re-lexes `COMP_LINE` with carapace-shlex; strips redirects; extracts wordbreak prefix and COMP_TYPE as package globals; unsets COMP_* env vars |
+| Bash BLE | `bash_ble.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex (bash format) and replaces args with the parsed words |
+| Fish | `fish.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words |
+| Oil | `oil.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words |
 | Nushell | `nushell.Patch()` | Strips leading quotes (`"`, `'`) and backticks from args using `shlex.Split` |
 | Clink | `cmd_clink.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex; strips redirects |
+| Tcsh | `tcsh.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words |
 | Zsh | `zsh.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words (no redirect handling) |
 
-All other shells pass arguments directly to `traverse()` without patching.
+All patch functions are no-ops when the command line variable is unset, so snippets generated by older carapace versions (which pass the command line as arguments) keep working.
 
 ## Homedir Expansion (`~user`)
 

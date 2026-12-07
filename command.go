@@ -25,10 +25,6 @@ func addCompletionCommand(targetCmd *cobra.Command) {
 			LOG.Print(strings.Repeat("-", 80))
 			LOG.Printf("%#v", os.Args)
 
-			if len(args) > 2 && strings.HasPrefix(args[2], "_") {
-				cmd.Hidden = false
-			}
-
 			if !cmd.HasParent() {
 				panic("missing parent command") // this should never happen
 			}

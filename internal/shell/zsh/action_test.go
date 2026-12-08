@@ -29,3 +29,25 @@ func TestActionRawValuesQuoting(t *testing.T) {
 		}
 	}
 }
+
+func TestActionRawValuesQuotingNospace(t *testing.T) {
+	for _, tc := range []struct {
+		compline string
+		expected string
+	}{
+		{`example "ac"`, `ac`},
+		{`example "ac`, `ac`}, // QUOTING_ESCAPING: quote stays open
+		{`example 'ac'`, `ac`},
+		{`example 'ac`, `ac`}, // QUOTING: quote stays open
+		{`example ac`, `ac`},
+	} {
+		t.Setenv(env.CARAPACE_COMPLINE, tc.compline)
+		meta := common.Meta{}
+		meta.Nospace.Add('*')
+		out := ActionRawValues("", meta, common.RawValues{{Value: "ac", Display: "ac"}})
+		val := strings.Split(strings.Split(out, "\002")[0], "\003")[2]
+		if val != tc.expected {
+			t.Errorf("%q: got %q, want %q", tc.compline, val, tc.expected)
+		}
+	}
+}

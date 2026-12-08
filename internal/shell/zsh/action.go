@@ -123,11 +123,9 @@ func ActionRawValues(currentWord string, meta common.Meta, values common.RawValu
 			case QUOTING_ESCAPING_STATE:
 				value = quotingEscapingReplacer.Replace(value)
 				value = describeReplacer.Replace(value)
-				value = value + `"`
 			case QUOTING_STATE:
 				value = quotingReplacer.Replace(value)
 				value = describeReplacer.Replace(value)
-				value = value + `'`
 			case FULL_QUOTING_ESCAPING_STATE:
 				value = quotingEscapingReplacer.Replace(value)
 				value = describeReplacer.Replace(value)
@@ -141,6 +139,10 @@ func ActionRawValues(currentWord string, meta common.Meta, values common.RawValu
 
 			if !meta.Nospace.Matches(val.Value) {
 				switch state {
+				case QUOTING_ESCAPING_STATE:
+					value += `" `
+				case QUOTING_STATE:
+					value += `' `
 				case FULL_QUOTING_ESCAPING_STATE, FULL_QUOTING_STATE: // nospace workaround
 				default:
 					value += " "

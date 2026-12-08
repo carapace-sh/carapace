@@ -5,15 +5,6 @@ import (
 	"github.com/carapace-sh/carapace/internal/env"
 )
 
-// Patch replaces the current word (last argument) with the one parsed from
-// the command line passed through `CARAPACE_COMPLINE`.
-//
-// The powershell snippet keeps the AST-derived elements for the arguments but
-// passes the raw command line up to the cursor as well, so that open and
-// partially quoted current words are handled by the lexer instead of relying
-// on the quote-stripped AST truncation.
-//
-// Shells or older snippets not passing `CARAPACE_COMPLINE` keep the args as-is.
 // Patch replaces args with words parsed from the command line passed
 // through `CARAPACE_COMPLINE`.
 //

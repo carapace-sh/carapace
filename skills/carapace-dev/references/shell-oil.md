@@ -7,9 +7,8 @@ Reference for [carapace](https://github.com/carapace-sh/carapace)'s oil (OSH) co
 | File | Purpose |
 |------|---------|
 | `internal/shell/oil/snippet.go` | Oil completion script generation |
-| `internal/shell/oil/patch.go` | `oil.Patch()` — re-lexes `CARAPACE_COMPLINE` into args |
 | `internal/shell/oil/action.go` | Value formatting, nospace via `\001` indicator |
-| `complete.go` | Entry point — `oil.Patch()` replaces args with words parsed from `CARAPACE_COMPLINE` |
+| `complete.go` | Entry point — `compline.Patch()` replaces args with words parsed from `CARAPACE_COMPLINE` |
 
 ## Oil Background
 
@@ -38,7 +37,7 @@ complete -F _example_completion example
 ### Key Differences from Bash
 
 1. **Shebang**: `#!/bin/osh` instead of no shebang
-2. **Oil lexing**: The raw compline is passed through `CARAPACE_COMPLINE` and re-lexed by `oil.Patch()` with `shlex.Complete(compline, shlex.Oil)` — no `sed`/`xargs` preprocessing needed
+2. **Oil lexing**: The raw compline is passed through `CARAPACE_COMPLINE` and re-lexed by `compline.Patch()` with the oil lexer — no `sed`/`xargs` preprocessing needed
 3. **Nospace**: Hardcoded pattern `[/=@:.,$'\001']` instead of the boolean `true/false` flag
 4. **No COMP_TYPE/COMP_WORDBREAKS**: Doesn't export these variables
 5. **Single-entry nospace removal**: `COMPREPLY=(${COMPREPLY[@]%%$'\001'})` strips the `\001` indicator from all values
@@ -78,7 +77,7 @@ User presses TAB
   → Snippet constructs compline and calls: CARAPACE_COMPLINE="$compline" cmd _carapace oil
   → carapace _carapace oil subcommand receives only the shell name as argument
   → complete() in complete.go detects shell=oil
-  → oil.Patch() re-lexes CARAPACE_COMPLINE into args
+  → compline.Patch(args, "oil") re-lexes CARAPACE_COMPLINE into args
   → traverse(cmd, args[2:]) → resolve action + context
   → action.Invoke(context) → InvokedAction
   → InvokedAction.value("oil", currentWord)

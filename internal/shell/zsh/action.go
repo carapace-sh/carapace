@@ -91,7 +91,8 @@ const (
 
 // ActionRawValues formats values for zsh
 func ActionRawValues(currentWord string, meta common.Meta, values common.RawValues) string {
-	ctx := shlex.Complete(env.Compline(), shlex.Zsh)
+	compline := env.Compline()
+	ctx := shlex.Complete(compline, shlex.Zsh)
 	state := DEFAULT_STATE
 	raw := ctx.RawCurrentWord
 	switch {

@@ -7,11 +7,9 @@ Reference for [carapace](https://github.com/carapace-sh/carapace)'s bash BLE (Ba
 | File | Purpose |
 |------|---------|
 | `internal/shell/bash_ble/snippet.go` | BLE completion script generation (wraps regular bash snippet) |
-| `internal/shell/bash_ble/patch.go` | `bash_ble.Patch()` — re-lexes `CARAPACE_COMPLINE` into args |
 | `internal/shell/bash_ble/action.go` | BLE-specific value formatting with per-candidate suffix |
 | `internal/shell/bash/snippet.go` | Regular bash snippet (included in BLE snippet) |
-| `internal/shell/bash/patch.go` | COMP_LINE re-lexing, redirect filtering (regular bash only) |
-| `complete.go` | Entry point — `bash_ble.Patch()` replaces args with words parsed from `CARAPACE_COMPLINE` |
+| `complete.go` | Entry point — `compline.Patch()` replaces args with words parsed from `CARAPACE_COMPLINE` |
 
 ## BLE Background
 
@@ -55,7 +53,7 @@ Plus the regular bash snippet is prepended (for fallback).
 2. **BLE-specific options**: `compopt -o ble/no-default` prevents BLE's default completer; `bleopt complete_menu_style=desc` enables description display
 3. **Tab-delimited format**: Uses `cand%%$'\t'*` and `cand##*$'\t'` to split value and description on tab
 4. **Fallback**: If BLE is not attached (`${BLE_ATTACHED-}`), falls back to the regular bash completer
-5. **No COMP_TYPE/COMP_WORDBREAKS**: The BLE branch doesn't export these — the raw compline is passed through `CARAPACE_COMPLINE` and re-lexed by `bash_ble.Patch()`
+5. **No COMP_TYPE/COMP_WORDBREAKS**: The BLE branch doesn't export these — the raw compline is passed through `CARAPACE_COMPLINE` and re-lexed by `compline.Patch()`
 6. **No quoting in output**: `bash_ble.ActionRawValues()` emits unquoted values and relies on BLE to quote them at insertion time (its quote-insert system tracks the quoting context, including an open `'...'`)
 
 ## BLE Value Format
@@ -92,7 +90,7 @@ For a cross-shell comparison of nospace handling, see the **references/shell.md*
 
 ## Patching
 
-BLE shares the same `bash.Patch()` function as regular bash for COMP_LINE re-lexing and redirect filtering. The `complete.go` dispatch calls `bash.Patch()` for both `bash` and `bash-ble` shells.
+BLE passes the command line through `CARAPACE_COMPLINE` (derived from `COMP_LINE`/`COMP_POINT`, which are not exported to the carapace subprocess). It is patched by the unified `compline.Patch()` using the bash lexer — see the "Shell Patching" section in **references/traverse.md**.
 
 ## Completion Dispatch Flow for Bash BLE
 
@@ -110,7 +108,7 @@ User presses TAB
       → Fall back to regular bash completion
   → carapace _carapace bash-ble subcommand receives only the shell name as argument
   → complete() in complete.go detects shell=bash-ble
-  → bash_ble.Patch(args) re-lexes CARAPACE_COMPLINE into args
+  → compline.Patch(args, "bash-ble") re-lexes CARAPACE_COMPLINE into args
   → traverse(cmd, patched_args[2:]) → resolve action + context
   → action.Invoke(context) → InvokedAction
   → InvokedAction.value("bash-ble", currentWord)

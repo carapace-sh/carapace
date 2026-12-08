@@ -53,7 +53,7 @@ Each shell package has a `Snippet(cmd *cobra.Command) string` function that gene
 | **Nospace** | Global `compopt -o nospace` | Per-candidate suffix field | Inline `\001` indicator | Per-candidate space suffix in `_describe` values | **Not supported** | Per-candidate `CodeSuffix` | Trailing space in `value` field | Space baked into `Value` field | Trailing space in `CompletionText` |
 | **Style/color** | Not supported | Not supported (carapace doesn't emit styles) | Not supported | `zstyle list-colors` with `(#b)` patterns | Not supported | `styled` builtin via `ParseStyling` | Full 256-color + attr `{fg,bg,attr}` record | `bg: fg:` format with `ansi` prefix | SGR escape codes in `ListItemText` |
 | **Messages** | Integrated as styled values | Integrated as values | Integrated as values | Native `_message -r` | Integrated as `ERR` values | Native `edit:notify` | Integrated as `ERR` values | Integrated as styled values | Integrated as styled `ListItemText` |
-| **Go-side patching** | `bash.Patch()` (redirects + wordbreaks) | `bash_ble.Patch()` (re-lexes `CARAPACE_COMPLINE`) | `oil.Patch()` (re-lexes `CARAPACE_COMPLINE`) | `zsh.Patch()` (re-lexes `CARAPACE_COMPLINE`) | `fish.Patch()` (re-lexes `CARAPACE_COMPLINE`) | None | `nushell.Patch()` (open quotes) | `xonsh.Patch()` (re-lexes `CARAPACE_COMPLINE`) | `powershell.Patch()` (re-lexes `CARAPACE_COMPLINE`, current word only) |
+| **Go-side patching** | `bash.Patch()` (redirects + wordbreaks, `COMP_LINE`) | unified `compline.Patch()` (re-lexes `CARAPACE_COMPLINE`) | unified `compline.Patch()` (re-lexes `CARAPACE_COMPLINE`) | unified `compline.Patch()` (re-lexes `CARAPACE_COMPLINE`) | unified `compline.Patch()` (re-lexes `CARAPACE_COMPLINE`) | None | `nushell.Patch()` (open quotes) | unified `compline.Patch()` (re-lexes `CARAPACE_COMPLINE`) | unified `compline.Patch()` (re-lexes `CARAPACE_COMPLINE`) |
 | **Open-quote retry** | Not needed (lexer handles) | Not needed (lexer handles) | Not needed (lexer handles) | Not needed (lexer handles) | Not needed (lexer handles) | Not needed (parser handles) | Not needed (parser handles) | Not needed (lexer handles) | Not needed (lexer handles; AST words kept for arguments) |
 | **Description display** | COMP_TYPE=63 only | Always (tab-delimited) | Inline `(description)` | Right column via `_describe` | Pager column | Right column with `(description)` | Right column | Right column | `ListItemText` or `ToolTip` |
 | **Tag grouping** | Not supported | Not supported | Not supported | Native via `_describe -t` | Not supported | Not supported | Not supported | Not supported | Not supported |
@@ -69,7 +69,7 @@ Each shell package has a `Snippet(cmd *cobra.Command) string` function that gene
 | **Output format** | Values on lines, backslash-escaped | Tab-delimited `value\tdisplay\tdesc\tsuffix` |
 | **Nospace** | Built-in support | Per-candidate `appendchar` field |
 | **Style/color** | Not supported | Not supported |
-| **Go-side patching** | `tcsh.Patch()` (re-lexes `CARAPACE_COMPLINE`) | `cmd_clink.Patch()` (redirects via CARAPACE_COMPLINE) |
+| **Go-side patching** | unified `compline.Patch()` (re-lexes `CARAPACE_COMPLINE`) | `cmd_clink.Patch()` (re-lexes `CARAPACE_COMPLINE`) |
 | **Snippet** | `complete` with `env CARAPACE_COMPLINE="$COMMAND_LINE"` | Lua function with `CARAPACE_COMPLINE` |
 
 ### Export Format
@@ -118,20 +118,16 @@ Each shell handles "no trailing space" differently:
 
 ## Go-Side Patching Comparison
 
-Nine shells require argument patching before traversal:
+Shells passing the command line through `CARAPACE_COMPLINE` share one patcher (`internal/shell/compline`); the others have shell-specific ones:
 
-| Shell | Patch function | What it does |
-|-------|---------------|-------------|
-| Bash | `bash.Patch()` | Re-lexes `COMP_LINE` with carapace-shlex; strips redirects; extracts wordbreak prefix and COMP_TYPE as package globals; unsets COMP_* env vars |
-| Bash BLE | `bash_ble.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex (bash format) and replaces args with the parsed words |
-| Fish | `fish.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words |
-| Oil | `oil.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words |
-| Nushell | `nushell.Patch()` | Strips leading quotes (`"`, `'`) and backticks from args using `shlex.Split` |
-| Clink | `cmd_clink.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex; strips redirects |
-| Powershell | `powershell.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words (AST only builds the compline) |
-| Tcsh | `tcsh.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words |
-| Xonsh | `xonsh.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words |
-| Zsh | `zsh.Patch()` | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex and replaces args with the parsed words (no redirect handling) |
+| Patch | Applies to | What it does |
+|-------|-----------|-------------|
+| `compline.Patch(args, shell)` | all compline shells (bash, bash-ble, cmd-clink, fish, oil, powershell, tcsh, xonsh, zsh) | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex using the lexer of the shell that passed it and replaces args with the parsed words |
+| `bash.Patch()` | output format bash | Re-lexes `COMP_LINE` with carapace-shlex; strips redirects; extracts wordbreak prefix and COMP_TYPE as package globals; unsets COMP_* env vars |
+| `nushell.Patch()` | output format nushell | Strips leading quotes (`"`, `'`) and backticks from args using `shlex.Split` |
+| `cmd_clink.Patch()` | output format cmd-clink | Re-lexes `CARAPACE_COMPLINE` with carapace-shlex (cmd format); unsets the env var |
+
+The shell argument only selects the output format and might differ from the calling shell, so compline patching resolves the shell as `CARAPACE_SHELL` → shell argument. `CARAPACE_SHELL` is an override for testing the patching behavior of a specific shell.
 
 All patch functions are no-ops when the command line variable is unset, so snippets generated by older carapace versions (which pass the command line as arguments) keep working.
 

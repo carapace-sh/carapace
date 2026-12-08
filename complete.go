@@ -7,23 +7,16 @@ import (
 	"github.com/carapace-sh/carapace/internal/config"
 	"github.com/carapace-sh/carapace/internal/env"
 	"github.com/carapace-sh/carapace/internal/shell/bash"
-	"github.com/carapace-sh/carapace/internal/shell/bash_ble"
 	"github.com/carapace-sh/carapace/internal/shell/cmd_clink"
-	"github.com/carapace-sh/carapace/internal/shell/fish"
+	"github.com/carapace-sh/carapace/internal/shell/compline"
 	"github.com/carapace-sh/carapace/internal/shell/nushell"
-	"github.com/carapace-sh/carapace/internal/shell/oil"
-	"github.com/carapace-sh/carapace/internal/shell/powershell"
-	"github.com/carapace-sh/carapace/internal/shell/tcsh"
-	"github.com/carapace-sh/carapace/internal/shell/xonsh"
-	"github.com/carapace-sh/carapace/internal/shell/zsh"
 	"github.com/carapace-sh/carapace/pkg/ps"
 	"github.com/spf13/cobra"
 )
 
 func complete(cmd *cobra.Command, args []string) (string, error) {
 	if len(args) > 0 {
-		switch args[0] {
-		case "bash":
+		if _, ok := bash.CompLine(); ok {
 			// bash passes the command line through `COMP_LINE` instead of arguments
 			LOG.Printf("COMP_LINE is %#v", os.Getenv("COMP_LINE"))
 			LOG.Printf("COMP_POINT is %#v", os.Getenv("COMP_POINT"))
@@ -39,29 +32,16 @@ func complete(cmd *cobra.Command, args []string) (string, error) {
 				}
 				return ActionMessage(err.Error()).Invoke(context).value(args[0], args[len(args)-1]), nil
 			}
-		case "bash-ble", "fish", "oil", "powershell", "tcsh", "xonsh", "zsh":
-			// these shells pass the command line through `CARAPACE_COMPLINE` instead of arguments
-			if env.Compline() != "" {
-				var patched []string
-				switch args[0] {
-				case "bash-ble":
-					patched = bash_ble.Patch(args)
-				case "fish":
-					patched = fish.Patch(args)
-				case "oil":
-					patched = oil.Patch(args)
-				case "powershell":
-					patched = powershell.Patch(args)
-				case "tcsh":
-					patched = tcsh.Patch(args)
-				case "xonsh":
-					patched = xonsh.Patch(args)
-				case "zsh":
-					patched = zsh.Patch(args)
-				}
-				LOG.Printf("patching args to %#v", patched)
-				args = patched
+		} else if _, ok := env.LookupCompline(); ok {
+			// these shells pass the command line through `CARAPACE_COMPLINE` instead of
+			// arguments; the shell argument only selects the output format and might
+			// differ from the calling shell, so patch based on the latter
+			shell := env.Shell() // `CARAPACE_SHELL` overrides the assumed calling shell
+			if shell == "" {
+				shell = args[0]
 			}
+			args = compline.Patch(args, shell)
+			LOG.Printf("patching args to %#v", args)
 		}
 	}
 
@@ -78,9 +58,9 @@ func complete(cmd *cobra.Command, args []string) (string, error) {
 	case 0:
 		return Gen(cmd).Snippet(ps.DetermineShell())
 	case 1:
-		if env.Compline() != "" {
+		if compline, ok := env.LookupCompline(); ok {
 			// the command line was passed through `CARAPACE_COMPLINE` but could not be lexed
-			LOG.Printf("command line could not be lexed: %#v", env.Compline())
+			LOG.Printf("command line could not be lexed: %#v", compline)
 			return ActionValues().Invoke(NewContext()).value(args[0], ""), nil
 		}
 		return Gen(cmd).Snippet(args[0])

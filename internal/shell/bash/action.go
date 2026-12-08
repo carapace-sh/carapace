@@ -82,7 +82,8 @@ func commonValuePrefix(values ...common.RawValue) (prefix string) {
 
 // ActionRawValues formats values for bash.
 func ActionRawValues(currentWord string, meta common.Meta, values common.RawValues) string {
-	ctx := shlex.Complete(env.Compline(), shlex.Bash)
+	compline := env.Compline()
+	ctx := shlex.Complete(compline, shlex.Bash)
 	singleQuoted := ctx.QuotingState == shlex.QUOTING_STATE
 
 	for index, value := range values {

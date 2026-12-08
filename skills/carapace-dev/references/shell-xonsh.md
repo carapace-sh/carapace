@@ -10,8 +10,7 @@ Reference for [carapace](https://github.com/carapace-sh/carapace)'s xonsh comple
 | `internal/shell/xonsh/action.go` | Value formatting, JSON serialization, quoting/nospace logic |
 | `internal/shell/xonsh/style.go` | Style conversion from carapace format to xonsh `bg: fg:` format |
 | `internal/shell/shell.go` | Shared dispatch — message integration, nospace propagation, filtering |
-| `internal/shell/xonsh/patch.go` | `xonsh.Patch()` — re-lexes `CARAPACE_COMPLINE` into args |
-| `complete.go` | Entry point — `xonsh.Patch()` replaces args with words parsed from `CARAPACE_COMPLINE` |
+| `complete.go` | Entry point — `compline.Patch()` replaces args with words parsed from `CARAPACE_COMPLINE` |
 
 ## Xonsh Completion System Background
 
@@ -232,7 +231,7 @@ output, _ = sub_proc_get_output(
 )
 ```
 
-The completer is invoked without command-line arguments — the raw compline (text up to the cursor, including any open quote like `'partial`) is reconstructed from `context.words_before_cursor` and `context.raw_prefix` (which includes the current word's opening quote — `context.text_before_cursor` alone would drop it) and passed through `CARAPACE_COMPLINE` instead, and `xonsh.Patch()` re-lexes it with `shlex.Complete(compline, shlex.Xonsh)` to obtain the arguments and current word.
+The completer is invoked without command-line arguments — the raw compline (text up to the cursor, including any open quote like `'partial`) is reconstructed from `context.words_before_cursor` and `context.raw_prefix` (which includes the current word's opening quote — `context.text_before_cursor` alone would drop it) and passed through `CARAPACE_COMPLINE` instead, and `compline.Patch()` re-lexes it with the xonsh lexer to obtain the arguments and current word.
 
 This replaced the previous approach of passing `context.args` plus a `fix_prefix` helper that stripped quote characters from `context.prefix` (a workaround for partially quoted prefixes like `'prefix,<TAB>`). The lexer handles open quotes natively, so the workaround is gone. `sub_proc_get_output`'s extra keyword arguments become environment variables for the subprocess.
 
@@ -475,7 +474,7 @@ The snippet sets `append_closing_quote=False` to prevent xonsh from adding its o
 
 **Problem**: When the user types `'partial` and presses TAB, the current word contains the opening quote character. Carapace's traversal engine matches completion values against the unquoted current word, so the quote character causes no matches.
 
-**Solution**: The raw command line is passed through `CARAPACE_COMPLINE` and `xonsh.Patch()` re-lexes it with `shlex.Complete(compline, shlex.Xonsh)` — the lexer handles open quotes natively and yields the unquoted current word.
+**Solution**: The raw command line is passed through `CARAPACE_COMPLINE` and `compline.Patch()` re-lexes it with the xonsh lexer — the lexer handles open quotes natively and yields the unquoted current word.
 
 ### 3. Nospace (No Trailing Space)
 

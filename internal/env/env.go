@@ -24,6 +24,7 @@ const (
 	CARAPACE_MERGEFLAGS         = "CARAPACE_MERGEFLAGS"         // merge flags to single tag group
 	CARAPACE_NOSPACE            = "CARAPACE_NOSPACE"            // nospace suffixes
 	CARAPACE_SANDBOX            = "CARAPACE_SANDBOX"            // mock context for sandbox tests
+	CARAPACE_SHELL              = "CARAPACE_SHELL"              // overrides the assumed calling shell for compline patching
 	CARAPACE_TOOLTIP            = "CARAPACE_TOOLTIP"            // enable tooltip style
 	CARAPACE_UNFILTERED         = "CARAPACE_UNFILTERED"         // skip the final filtering step
 	CARAPACE_ZSH_HASH_DIRS      = "CARAPACE_ZSH_HASH_DIRS"      // zsh hash directories
@@ -123,8 +124,20 @@ func Tooltip() bool {
 	return getBool(CARAPACE_TOOLTIP)
 }
 
+// Compline returns the command line passed by the calling shell.
 func Compline() string {
 	return os.Getenv(CARAPACE_COMPLINE)
+}
+
+// LookupCompline returns the command line passed by the calling shell,
+// reporting whether it was set at all (even an empty one).
+func LookupCompline() (string, bool) {
+	return os.LookupEnv(CARAPACE_COMPLINE)
+}
+
+// Shell overrides the assumed calling shell for compline patching.
+func Shell() string {
+	return os.Getenv(CARAPACE_SHELL)
 }
 
 func Unfiltered() bool {

@@ -55,6 +55,7 @@ All defined in `internal/env/env.go`:
 | `CARAPACE_MERGEFLAGS` | `CARAPACE_MERGEFLAGS` | Merge shorthand/longhand flags into single tag |
 | `CARAPACE_NOSPACE` | `CARAPACE_NOSPACE` | Additional nospace suffixes |
 | `CARAPACE_SANDBOX` | `CARAPACE_SANDBOX` | JSON mock context for sandbox tests |
+| `CARAPACE_SHELL` | `CARAPACE_SHELL` | Overrides the assumed calling shell for compline patching |
 | `CARAPACE_TOOLTIP` | `CARAPACE_TOOLTIP` | Enable tooltip style |
 | `CARAPACE_UNFILTERED` | `CARAPACE_UNFILTERED` | Skip prefix filtering |
 | `CARAPACE_ZSH_HASH_DIRS` | `CARAPACE_ZSH_HASH_DIRS` | Zsh hash directories |

@@ -278,7 +278,7 @@ func (c Carapace) rewriteArgs(e *entry) {
 		} else {
 			// Shell format: binary binary _carapace <shell> [args...]
 			if len(os.Args) < 5 {
-				if env.Compline() == "" {
+				if _, ok := env.LookupCompline(); !ok {
 					// Snippet request only
 					fmt.Println(multi.SingleSnippetOrEmpty(os.Args[3], exe, e.subcommandNames, e.defaultName, e.snippetFuncs))
 					os.Exit(0)
@@ -300,7 +300,7 @@ func (c Carapace) rewriteArgs(e *entry) {
 
 	// Subcommand-level snippet request: binary <subcommand> _carapace [shell]
 	if len(os.Args) > 2 && isCompleterSubcommand(os.Args[1]) && os.Args[2] == "_carapace" {
-		if len(os.Args) < 5 && env.Compline() == "" {
+		if _, ok := env.LookupCompline(); len(os.Args) < 5 && !ok {
 			shell := ""
 			if len(os.Args) > 3 {
 				shell = os.Args[3]

@@ -7,10 +7,9 @@ Reference for [carapace](https://github.com/carapace-sh/carapace)'s fish complet
 | File | Purpose |
 |------|---------|
 | `internal/shell/fish/snippet.go` | Fish completion script generation |
-| `internal/shell/fish/patch.go` | `fish.Patch()` — re-lexes `CARAPACE_COMPLINE` into args |
 | `internal/shell/fish/action.go` | Value formatting (tab-separated `value\tdescription`) |
 | `internal/shell/shell.go` | Shared dispatch — message integration, nospace propagation, filtering |
-| `complete.go` | Entry point — `fish.Patch()` replaces args with words parsed from `CARAPACE_COMPLINE` |
+| `complete.go` | Entry point — `compline.Patch()` replaces args with words parsed from `CARAPACE_COMPLINE` |
 
 ## Shell Background
 
@@ -106,7 +105,7 @@ complete -c 'example' -f -a '(_example_completion)' -r
 
 ## Fish Patching
 
-`fish.Patch()` (in `internal/shell/fish/patch.go`) replaces the arguments with words re-lexed from `CARAPACE_COMPLINE` using `shlex.Complete(compline, shlex.Fish)`. Fish's own tokenizer (with `TOK_ACCEPT_UNFINISHED`) also handles partially typed command lines, but passing the raw compline lets carapace lex it uniformly instead of re-tokenizing through `xargs`.
+`compline.Patch()` replaces the arguments with words re-lexed from `CARAPACE_COMPLINE` using the fish lexer. Fish's own tokenizer (with `TOK_ACCEPT_UNFINISHED`) also handles partially typed command lines, but passing the raw compline lets carapace lex it uniformly instead of re-tokenizing through `xargs`.
 
 Older snippets (which pass the command line as arguments and don't set `CARAPACE_COMPLINE`) keep the arguments as-is — the patch is a no-op when the variable is unset or empty.
 
@@ -187,7 +186,7 @@ Fish's formatter does **not** output any style information. The `val.Style` fiel
 
 ### 1. Open-Quote Completion
 
-The command line is passed through `CARAPACE_COMPLINE` and `shlex.Complete(compline, shlex.Fish)` handles the open quote lexically — no closing needed. The raw current word (including the opening quote) is available as `RawCurrentWord`.
+The command line is passed through `CARAPACE_COMPLINE` and the fish lexer handles the open quote lexically — no closing needed. The raw current word (including the opening quote) is available as `RawCurrentWord`.
 
 **Limitation**: The lexer covers single and double quotes (including nested and escaped ones). Empty words after a trailing space are preserved (unlike the previous `xargs` approach, which dropped them).
 
@@ -224,7 +223,7 @@ User presses TAB
   → Snippet calls: CARAPACE_COMPLINE="$(commandline -cp)" cmd _carapace fish
   → carapace _carapace fish subcommand receives only the shell name as argument
   → complete() in complete.go detects shell=fish
-  → fish.Patch() re-lexes CARAPACE_COMPLINE into args
+  → compline.Patch(args, "fish") re-lexes CARAPACE_COMPLINE into args
   → traverse(cmd, args[2:]) → resolve action + context
   → action.Invoke(context) → InvokedAction
   → InvokedAction.value("fish", currentWord)

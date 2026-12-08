@@ -7,14 +7,13 @@ Reference for [carapace](https://github.com/carapace-sh/carapace)'s zsh completi
 | File | Purpose |
 |------|---------|
 | `internal/shell/zsh/snippet.go` | Zsh completion script generation (`#compdef`, `_describe` dispatch) |
-| `internal/shell/zsh/patch.go` | `zsh.Patch()` — re-lexes `CARAPACE_COMPLINE` into args |
 | `internal/shell/zsh/action.go` | Value formatting, 5-state quoting machine, tag grouping, nospace |
 | `internal/shell/zsh/zstyle.go` | `zstyle list-colors` pattern generation from `RawValue.Style` |
 | `internal/shell/zsh/message.go` | `_message` rendering with SGR escape codes |
 | `internal/shell/zsh/namedDirectory.go` | Named directory (`~name/`) expansion from `hash -d` |
 | `internal/shell/zsh/special.sh` | Test fixture for special-character escaping in `_describe` |
 | `internal/shell/shell.go` | Shared dispatch — flag merging, message integration, nospace propagation |
-| `complete.go` | Entry point — `zsh.Patch()` replaces args with words parsed from `CARAPACE_COMPLINE` |
+| `complete.go` | Entry point — `compline.Patch()` replaces args with words parsed from `CARAPACE_COMPLINE` |
 
 ## Zsh Completion System Background
 
@@ -134,7 +133,7 @@ Zsh provides `words` (all command-line words) and `CURRENT` (index of the word b
 lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="$(hash -d)" example _carapace zsh 2>/dev/null)"
 ```
 
-The completer binary is invoked directly without command-line arguments — the raw `compline` (including any open quote like `"partial_wor`) is passed through `CARAPACE_COMPLINE` instead. `complete()` then re-lexes it with `shlex.Complete(compline, shlex.Zsh)` (`zsh.Patch()` in `internal/shell/zsh/patch.go`) and replaces the arguments with the parsed words.
+The completer binary is invoked directly without command-line arguments — the raw `compline` (including any open quote like `"partial_wor`) is passed through `CARAPACE_COMPLINE` instead. `complete()` then re-lexes it with the zsh lexer (`compline.Patch()`) and replaces the arguments with the parsed words.
 
 This replaced the previous approach of piping `compline` through `xargs` with a 3-stage retry (`''`, `'`, `"`) that progressively closed open quotes — `xargs` fails with exit status 1 on an unmatched quote and also drops empty words, which broke completion at an empty current word (`example <TAB>` fell back to zsh's default file completion). The lexer handles open quotes natively and keeps the empty current word.
 
@@ -142,7 +141,7 @@ This replaced the previous approach of piping `compline` through `xargs` with a 
 
 Two environment variables are set for each invocation:
 
-- **`CARAPACE_COMPLINE`**: The raw `compline` string. This is critical — `complete.go` (`zsh.Patch()`) re-lexes it to determine the arguments, and `action.go` uses `shlex.Complete(env.Compline(), shlex.Zsh)` to detect the quoting state of the current word. Without this, carapace cannot determine whether the user is inside single quotes, double quotes, or unquoted.
+- **`CARAPACE_COMPLINE`**: The raw `compline` string. This is critical — `complete.go` (`compline.Patch()`) re-lexes it to determine the arguments, and `action.go` detects the quoting state of the current word from it (`shlex.Complete(env.Compline(), shlex.Zsh)`). Without this, carapace cannot determine whether the user is inside single quotes, double quotes, or unquoted.
 - **`CARAPACE_ZSH_HASH_DIRS`**: The output of `hash -d`, which lists zsh named directories (e.g., `code=~/projects/code`). This enables `~nameddir/` path completion.
 
 **4. Parse the three-section output**
@@ -525,7 +524,7 @@ default:
 For zsh, messages are **not** injected as synthetic completion values (unlike fish/bash). Instead, they're passed through the `message` section of the output and displayed via `_message -r` in the snippet. 
 ## Zsh Patching
 
-`zsh.Patch()` (in `internal/shell/zsh/patch.go`) replaces the arguments with words re-lexed from `CARAPACE_COMPLINE` using `shlex.Complete(compline, shlex.Zsh)`. Unlike `bash.Patch()`/`cmd_clink.Patch()` it does not strip redirects — zsh's `words` array is properly tokenized (no COMP_WORDBREAKS-style splitting), so patching only serves to recover the raw command line that the snippet passes through the environment instead of as arguments.
+`compline.Patch()` replaces the arguments with words re-lexed from `CARAPACE_COMPLINE` using the zsh lexer. Unlike `bash.Patch()`/`cmd_clink.Patch()` it does not strip redirects — zsh's `words` array is properly tokenized (no COMP_WORDBREAKS-style splitting), so patching only serves to recover the raw command line that the snippet passes through the environment instead of as arguments.
 
 Older snippets (or shells not passing `CARAPACE_COMPLINE`) keep the arguments as-is — the patch is a no-op when the variable is unset or empty.
 
@@ -553,7 +552,7 @@ User presses TAB
   → Snippet builds compline=${words[@]:0:$CURRENT}
   → Snippet calls: CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="$(hash -d)" cmd _carapace zsh
   → carapace _carapace subcommand receives only the shell name as argument
-  → complete() in complete.go — zsh.Patch() re-lexes CARAPACE_COMPLINE into args
+  → complete() in complete.go — compline.Patch(args, "zsh") re-lexes CARAPACE_COMPLINE into args
   → traverse(cmd, args[2:]) → resolve action + context
   → action.Invoke(context) → InvokedAction
   → InvokedAction.value("zsh", currentWord)
@@ -653,7 +652,7 @@ Zsh has the open-quote problem. When the user is inside an unclosed quote:
 example --flag "partial_wor⇥
 ```
 
-The command line is passed through `CARAPACE_COMPLINE` and `shlex.Complete(compline, shlex.Zsh)` handles the open quote lexically — no closing needed. The raw current word (including the opening quote) is available as `RawCurrentWord` for quoting-state detection in `action.go`.
+The command line is passed through `CARAPACE_COMPLINE` and the zsh lexer handles the open quote lexically — no closing needed. The raw current word (including the opening quote) is available as `RawCurrentWord` for quoting-state detection in `action.go`.
 
 **Limitation**: The lexer covers single and double quotes (including nested and escaped ones). Empty words after a trailing space are preserved (unlike the previous `xargs` approach, which dropped them).
 

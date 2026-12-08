@@ -7,10 +7,9 @@ Reference for [carapace](https://github.com/carapace-sh/carapace)'s PowerShell c
 | File | Purpose |
 |------|---------|
 | `internal/shell/powershell/snippet.go` | PowerShell completion script generation (`Register-ArgumentCompleter -Native`) |
-| `internal/shell/powershell/patch.go` | `powershell.Patch()` — re-lexes `CARAPACE_COMPLINE` and replaces args with the parsed words |
 | `internal/shell/powershell/action.go` | Value formatting, JSON `completionResult` serialization, SGR styling, nospace |
 | `internal/shell/shell.go` | Shared dispatch — message integration, nospace propagation, filtering |
-| `complete.go` | Entry point — `powershell.Patch()` replaces args with words re-lexed from `CARAPACE_COMPLINE` |
+| `complete.go` | Entry point — `compline.Patch()` replaces args with words re-lexed from `CARAPACE_COMPLINE` |
 | `pkg/ps/ps.go` | Shell detection — maps `powershell`/`pwsh` process names to `"powershell"` |
 
 ## PowerShell Completion System Background
@@ -227,7 +226,7 @@ if ($null -eq $carapaceCompline) {
 }
 ```
 
-`powershell.Patch()` re-lexes the compline with `shlex.Complete(compline, shlex.Powershell)` and replaces the arguments entirely — the lexer handles open and partially quoted current words (`"embeddedP2 with `, `"embeddedP2 w"i`), filters redirects, and decodes quoted argument values that previously leaked into the traversal as raw AST text.
+`compline.Patch()` re-lexes the compline with the powershell lexer and replaces the arguments entirely — the lexer handles open and partially quoted current words (`"embeddedP2 with `, `"embeddedP2 w"i`) and decodes quoted argument values that previously leaked into the traversal as raw AST text.
 
 This replaced the previous hybrid where the snippet also passed quote-stripped AST elements as arguments (with single-quote stripping, an empty-token `'""'` workaround, and a backtick-comma replace). The AST is still used for its Extent offsets — cursor-aware truncation is what the lexer can't know — but tokenization itself now comes from carapace-shlex, like every other shell. `carapace-shlex` covers PowerShell's lexical rules (backtick escapes, doubled quotes, line continuations, block comments, `--%` stop-parsing, redirect operators, `$(...)` subexpression delimiters); here-strings remain a lexer gap but are degenerate for completion since the compline is truncated at the cursor.
 
@@ -283,7 +282,7 @@ if runtime.GOOS == "windows" {
 
 ## No PowerShell-Side Patching
 
-The PowerShell snippet handles most argument pre-processing client-side via the AST. `powershell.Patch()` only replaces the current word with the one re-lexed from `CARAPACE_COMPLINE` — the AST-derived elements stay untouched:
+The PowerShell snippet handles most argument pre-processing client-side via the AST. `compline.Patch()` only replaces the current word with the one re-lexed from `CARAPACE_COMPLINE` — the AST-derived elements stay untouched:
 
 | Problem | Bash | PowerShell |
 |---------|------|------------|

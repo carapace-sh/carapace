@@ -237,6 +237,52 @@ func TestCompleteOptarg(t *testing.T) {
 	}
 }
 
+func TestCompleteBoolFlag(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		word       string
+		custom     bool
+		inherited  bool
+		candidates []string
+	}{
+		{name: "default", word: "--mode=", candidates: []string{"--mode=false", "--mode=true"}},
+		{name: "explicit", word: "--mode=", custom: true, candidates: []string{"--mode=1", "--mode=TRUE"}},
+		{name: "explicit shorthand", word: "-m=T", custom: true, candidates: []string{"-m=TRUE"}},
+		{name: "inherited", word: "--mode=T", custom: true, inherited: true, candidates: []string{"--mode=TRUE"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			root := &cobra.Command{Use: "test"}
+			flags := root.Flags()
+			args := []string{"elvish", "_", "test"}
+			if tt.inherited {
+				flags = root.PersistentFlags()
+				root.AddCommand(&cobra.Command{Use: "sub"})
+				args = append(args, "sub")
+			}
+			flags.BoolP("mode", "m", false, "choose a mode")
+			if tt.custom {
+				Gen(root).FlagCompletion(ActionMap{"mode": ActionValues("1", "TRUE")})
+			}
+
+			out, err := complete(root, append(args, tt.word))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var result struct {
+				Candidates []struct{ Value string }
+			}
+			if err := json.Unmarshal([]byte(out), &result); err != nil {
+				t.Fatal(err)
+			}
+			values := make([]string, 0, len(result.Candidates))
+			for _, candidate := range result.Candidates {
+				values = append(values, candidate.Value)
+			}
+			assert.Equal(t, tt.candidates, values)
+		})
+	}
+}
+
 func TestCompleteSnippet(t *testing.T) {
 	cmd := &cobra.Command{
 		Use: "test",

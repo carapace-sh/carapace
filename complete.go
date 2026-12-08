@@ -23,13 +23,6 @@ import (
 func complete(cmd *cobra.Command, args []string) (string, error) {
 	if len(args) > 0 {
 		switch args[0] {
-		case "zsh":
-			// zsh passes the command line through `CARAPACE_COMPLINE` instead of arguments
-			if env.Compline() != "" {
-				patched := zsh.Patch(args)
-				LOG.Printf("patching args to %#v", patched)
-				args = patched
-			}
 		case "bash":
 			// bash passes the command line through `COMP_LINE` instead of arguments
 			LOG.Printf("COMP_LINE is %#v", os.Getenv("COMP_LINE"))
@@ -46,7 +39,7 @@ func complete(cmd *cobra.Command, args []string) (string, error) {
 				}
 				return ActionMessage(err.Error()).Invoke(context).value(args[0], args[len(args)-1]), nil
 			}
-		case "bash-ble", "fish", "oil", "powershell", "tcsh", "xonsh":
+		case "bash-ble", "fish", "oil", "powershell", "tcsh", "xonsh", "zsh":
 			// these shells pass the command line through `CARAPACE_COMPLINE` instead of arguments
 			if env.Compline() != "" {
 				var patched []string
@@ -63,6 +56,8 @@ func complete(cmd *cobra.Command, args []string) (string, error) {
 					patched = tcsh.Patch(args)
 				case "xonsh":
 					patched = xonsh.Patch(args)
+				case "zsh":
+					patched = zsh.Patch(args)
 				}
 				LOG.Printf("patching args to %#v", patched)
 				args = patched

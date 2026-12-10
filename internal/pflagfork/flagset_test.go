@@ -211,6 +211,44 @@ func TestLookupNonPosixShorthandArgOptargNoDelim(t *testing.T) {
 	_test("-r=", "r", "-r", "=")
 }
 
+func TestLookupPosixShorthandArgOptargNoDelim(t *testing.T) {
+	_test := func(arg, name, prefix string, args ...string) {
+		t.Run(arg, func(t *testing.T) {
+			if args == nil {
+				args = []string{}
+			}
+
+			fs := &FlagSet{pflag.NewFlagSet("test", pflag.PanicOnError)}
+			fs.StringS("r", "r", "", "r flag")
+			fs.BoolP("verbose", "v", false, "verbose")
+			fs.Lookup("r").NoOptDefVal = " "
+			fs.Lookup("r").OptargDelimiter = -1 // pflag.DelimiterDisabled (until published)
+
+			f := fs.lookupPosixShorthandArg(arg)
+			if f == nil || f.Name != name {
+				t.Fatal("should be " + name)
+			}
+
+			if f.ArgPrefix != prefix {
+				t.Fatalf("prefix doesnt match actual: %#v, expected: %#v", f.ArgPrefix, prefix)
+			}
+
+			if !reflect.DeepEqual(f.Args, args) {
+				t.Fatalf("args dont match %v: actual: %#v expected: %#v", arg, f.Args, args)
+			}
+		})
+	}
+
+	// single-char shorthand with attached value
+	_test("-r-", "r", "-r", "-")
+	_test("-r0", "r", "-r", "0")
+	_test("-r", "r", "-r")
+
+	// value containing the = character (delimiter is disabled, so = is literal)
+	_test("-r=a", "r", "-r", "=a")
+	_test("-r=", "r", "-r", "=")
+}
+
 func TestLookupNonPosixShorthandArgOptargNoDelimOverlap(t *testing.T) {
 	// When two optarg flags with DelimiterDisabled have overlapping shorthands
 	// (one is a prefix of the other), the longest match should win.

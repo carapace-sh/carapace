@@ -94,7 +94,7 @@ function _example_completion {
   local lines
 
   # shellcheck disable=SC2086,SC2154,SC2155
-  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="$(hash -d)" example _carapace zsh 2>/dev/null)"
+  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="${hashdirs}" example _carapace zsh 2>/dev/null)"
 
   local zstyle message data
   IFS=$'\001' read -r -d '' zstyle message data <<<"${lines}"
@@ -130,7 +130,7 @@ Zsh provides `words` (all command-line words) and `CURRENT` (index of the word b
 **2. Invoke the completer with the command line as environment variable**
 
 ```zsh
-lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="$(hash -d)" example _carapace zsh 2>/dev/null)"
+lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="${hashdirs}" example _carapace zsh 2>/dev/null)"
 ```
 
 The completer binary is invoked directly without command-line arguments — the raw `compline` (including any open quote like `"partial_wor`) is passed through `CARAPACE_COMPLINE` instead. `complete()` then re-lexes it with the zsh lexer (`compline.Patch()`) and replaces the arguments with the parsed words.
@@ -142,7 +142,7 @@ This replaced the previous approach of piping `compline` through `xargs` with a 
 Two environment variables are set for each invocation:
 
 - **`CARAPACE_COMPLINE`**: The raw `compline` string. This is critical — `complete.go` (`compline.Patch()`) re-lexes it to determine the arguments, and `action.go` detects the quoting state of the current word from it (`shlex.Complete(env.Compline(), shlex.Zsh)`). Without this, carapace cannot determine whether the user is inside single quotes, double quotes, or unquoted.
-- **`CARAPACE_ZSH_HASH_DIRS`**: The output of `hash -d`, which lists zsh named directories (e.g., `code=~/projects/code`). This enables `~nameddir/` path completion.
+- **`CARAPACE_ZSH_HASH_DIRS`**: Only the `name=path` entries for named directories referenced by a word on the command line up to `CURRENT` (current word, prior words, and `--flag=~name/...` values; newline-separated, deduplicated). The snippet looks them up in `${nameddirs[name]}` instead of embedding `$(hash -d)`: a full table can exceed Linux `MAX_ARG_STRLEN` (128 KiB) with a large LDAP/sssd user directory and break every completion with E2BIG (#1361). The value is bounded by the command line the user typed, not by the table size.
 
 **4. Parse the three-section output**
 
@@ -394,7 +394,7 @@ func init() {
 }
 ```
 
-The snippet passes `CARAPACE_ZSH_HASH_DIRS="$(hash -d)"`, which outputs named directories in `name=path` format (e.g., `code=/home/user/code`).
+The snippet passes only the referenced entries in `CARAPACE_ZSH_HASH_DIRS` (newline-separated `name=path`, e.g. `code=/home/user/code`), extracted from words up to `CURRENT` including `--flag=~name/...` values — not the full `hash -d` output, which can exceed Linux `MAX_ARG_STRLEN` (#1361).
 
 ## zstyle Color Rendering
 
@@ -550,7 +550,7 @@ Other shells only merge when `CARAPACE_MERGEFLAGS=1` is explicitly set.
 User presses TAB
   → Zsh invokes _cmd_completion()
   → Snippet builds compline=${words[@]:0:$CURRENT}
-  → Snippet calls: CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="$(hash -d)" cmd _carapace zsh
+  → Snippet calls: CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="${hashdirs}" cmd _carapace zsh
   → carapace _carapace subcommand receives only the shell name as argument
   → complete() in complete.go — compline.Patch(args, "zsh") re-lexes CARAPACE_COMPLINE into args
   → traverse(cmd, args[2:]) → resolve action + context
@@ -658,7 +658,7 @@ The command line is passed through `CARAPACE_COMPLINE` and the zsh lexer handles
 
 ### 5. Named Directory Expansion
 
-Zsh's `${words}` array does not expand named directories (e.g., `~code/src`). The snippet passes `CARAPACE_ZSH_HASH_DIRS="$(hash -d)"` to make named directory mappings available to carapace.
+Zsh's `${words}` array does not expand named directories (e.g., `~code/src`). The snippet passes `CARAPACE_ZSH_HASH_DIRS="${hashdirs}"` to make named directory mappings available to carapace. `hashdirs` contains only the entries referenced by words up to `CURRENT` (including `--flag=~name/...` values), looked up via `${nameddirs[name]}` — embedding the full `$(hash -d)` table breaks completion with E2BIG when the table exceeds 128 KiB (#1361).
 
 The `NamedDirectories` map is populated at init time and supports:
 - `Matches(s)` — checks if `s` has a known named directory prefix

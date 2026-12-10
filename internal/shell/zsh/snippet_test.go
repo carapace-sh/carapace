@@ -27,4 +27,24 @@ func TestSnippetDoesNotDumpFullHashTable(t *testing.T) {
 	if !strings.Contains(multi, "nameddirs") {
 		t.Errorf("multi snippet does not look up the named directory for the current word:\n%v", multi)
 	}
+
+	// The rendered snippet must keep the longest-match removal (%%/*):
+	// with a single % the name of ~code/src/ma resolves to code/src and misses.
+	// (In the Go template this is %%%%/*; Sprintf renders %%.)
+	for name, snippet := range map[string]string{"single": single, "multi": multi} {
+		if !strings.Contains(snippet, "%%/*") {
+			t.Errorf("%s snippet does not use longest-match %%%%/* to extract the named directory:\n%v", name, snippet)
+		}
+		if strings.Contains(snippet, "%/*}") && !strings.Contains(snippet, "%%/*") {
+			t.Errorf("%s snippet uses single %%/*, which breaks multi-segment paths:\n%v", name, snippet)
+		}
+		// Named directories are also needed for completed words before CURRENT
+		// (e.g. a --chdir=~code/src flag value) and after '=' in the current word.
+		if !strings.Contains(snippet, "##*=") {
+			t.Errorf("%s snippet does not consider the value after '=' (e.g. --dir=~code/src):\n%v", name, snippet)
+		}
+		if !strings.Contains(snippet, "<=CURRENT") {
+			t.Errorf("%s snippet does not consider words before CURRENT:\n%v", name, snippet)
+		}
+	}
 }

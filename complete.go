@@ -15,6 +15,8 @@ import (
 )
 
 func complete(cmd *cobra.Command, args []string) (string, error) {
+	env.StartStatePrune()
+
 	if len(args) > 0 {
 		if _, ok := bash.CompLine(); ok {
 			// bash passes the command line through `COMP_LINE` instead of arguments

@@ -23,7 +23,12 @@ func SnippetMulti(names []string, defaultName string, snippetFuncs string) strin
   local IFS=$'\n'
   local lines
 
-  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="$(hash -d)" %[2]v "${command}" _carapace zsh 2>/dev/null)"
+  local hashdirs=""
+  if [[ ${words[CURRENT]} == '~'*'/'* && ${words[CURRENT]} != '~/'* ]]; then
+    local nd=${${words[CURRENT]#\~}%%/*}
+    (( ${+nameddirs[$nd]} )) && hashdirs="$nd=${nameddirs[$nd]}"
+  fi
+  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="${hashdirs}" %[2]v "${command}" _carapace zsh 2>/dev/null)"
 
   local zstyle message noprefix data
   IFS=$'\001' read -r -d '' zstyle message noprefix data <<<"${lines}"
@@ -65,7 +70,12 @@ function _%[1]v_completion {
   local IFS=$'\n'
   local lines
 
-  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="$(hash -d)" %[2]v 2>/dev/null)"
+  local hashdirs=""
+  if [[ ${words[CURRENT]} == '~'*'/'* && ${words[CURRENT]} != '~/'* ]]; then
+    local nd=${${words[CURRENT]#\~}%%/*}
+    (( ${+nameddirs[$nd]} )) && hashdirs="$nd=${nameddirs[$nd]}"
+  fi
+  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="${hashdirs}" %[2]v 2>/dev/null)"
 
   local zstyle message noprefix data
   IFS=$'\001' read -r -d '' zstyle message noprefix data <<<"${lines}"

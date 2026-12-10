@@ -4,7 +4,12 @@ function _example_completion {
   local IFS=$'\n'
   local lines
 
-  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="$(hash -d)" example _carapace zsh 2>/dev/null)"
+  local hashdirs=""
+  if [[ ${words[CURRENT]} == '~'*'/'* && ${words[CURRENT]} != '~/'* ]]; then
+    local nd=${${words[CURRENT]#\~}%/*}
+    (( ${+nameddirs[$nd]} )) && hashdirs="$nd=${nameddirs[$nd]}"
+  fi
+  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="${hashdirs}" example _carapace zsh 2>/dev/null)"
 
   local zstyle message noprefix data
   IFS=$'\001' read -r -d '' zstyle message noprefix data <<<"${lines}"

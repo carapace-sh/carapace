@@ -5,7 +5,22 @@ function _example-multi_completer {
   local IFS=$'\n'
   local lines
 
-  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="$(hash -d)" example-multi "${command}" _carapace zsh 2>/dev/null)"
+  local hashdirs=""
+  local -A _carapace_seen_hashdirs
+  local _carapace_w _carapace_cand _carapace_nd
+  for (( _carapace_i=1; _carapace_i<=CURRENT; _carapace_i++ )); do
+    _carapace_w=${words[_carapace_i]}
+    _carapace_cand=${_carapace_w##*=}
+    if [[ $_carapace_cand == '~'*'/'* && $_carapace_cand != '~/'* ]]; then
+      _carapace_nd=${${_carapace_cand#\~}%%/*}
+      if (( ${+nameddirs[$_carapace_nd]} )) && [[ -z ${_carapace_seen_hashdirs[$_carapace_nd]+x} ]]; then
+        _carapace_seen_hashdirs[$_carapace_nd]=1
+        [[ -n $hashdirs ]] && hashdirs+=$'\n'
+        hashdirs+="$_carapace_nd=${nameddirs[$_carapace_nd]}"
+      fi
+    fi
+  done
+  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="${hashdirs}" example-multi "${command}" _carapace zsh 2>/dev/null)"
 
   local zstyle message noprefix data
   IFS=$'\001' read -r -d '' zstyle message noprefix data <<<"${lines}"

@@ -172,6 +172,10 @@ func (fs FlagSet) lookupPosixShorthandArg(arg string) *Flag {
 			flag.ArgPrefix = arg[:index+1]
 			flag.Args = []string{arg[index+1:]}
 			return flag
+		case flag.IsOptarg() && flag.DelimiterDisabled() && flag.AcceptsAttached() && len(arg) > index+1:
+			flag.ArgPrefix = arg[:index+1]
+			flag.Args = []string{arg[index+1:]}
+			return flag
 		}
 	}
 	return nil

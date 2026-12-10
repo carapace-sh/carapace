@@ -48,13 +48,6 @@ func Lenient() bool {
 	return getBool(CARAPACE_LENIENT)
 }
 
-// Hashdirs returns the zsh named directory table
-// read from the hashdirs state file within the directory
-// provided by the calling shell through CARAPACE_SHELL_STATE.
-func Hashdirs() string {
-	return stateValue("hashdirs")
-}
-
 func ZshStyleLimit() int {
 	v := os.Getenv(CARAPACE_ZSH_STYLE_LIMIT)
 	limit, err := strconv.Atoi(v)

@@ -1,4 +1,4 @@
-package env
+package state
 
 import (
 	"os"
@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/carapace-sh/carapace/internal/env"
 )
 
 func TestStateValue(t *testing.T) {
@@ -14,30 +16,30 @@ func TestStateValue(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "hashdirs"), []byte("code=/home/user/code\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(CARAPACE_SHELL_STATE, dir)
+	t.Setenv(env.CARAPACE_SHELL_STATE, dir)
 
-	if got := stateValue("hashdirs"); got != "code=/home/user/code\n" {
+	if got := Value("hashdirs"); got != "code=/home/user/code\n" {
 		t.Fatalf("got %v", got)
 	}
 }
 
 func TestStateValueEnvAbsent(t *testing.T) {
-	t.Setenv(CARAPACE_SHELL_STATE, "")
-	if got := stateValue("hashdirs"); got != "" {
+	t.Setenv(env.CARAPACE_SHELL_STATE, "")
+	if got := Value("hashdirs"); got != "" {
 		t.Fatalf("got %v", got)
 	}
 }
 
 func TestStateValueRelativePath(t *testing.T) {
-	t.Setenv(CARAPACE_SHELL_STATE, "relative/path")
-	if got := stateValue("hashdirs"); got != "" {
+	t.Setenv(env.CARAPACE_SHELL_STATE, "relative/path")
+	if got := Value("hashdirs"); got != "" {
 		t.Fatalf("got %v", got)
 	}
 }
 
 func TestStateValueMissingFile(t *testing.T) {
-	t.Setenv(CARAPACE_SHELL_STATE, t.TempDir())
-	if got := stateValue("hashdirs"); got != "" {
+	t.Setenv(env.CARAPACE_SHELL_STATE, t.TempDir())
+	if got := Value("hashdirs"); got != "" {
 		t.Fatalf("got %v", got)
 	}
 }
@@ -51,9 +53,9 @@ func TestStateValueSymlink(t *testing.T) {
 	if err := os.Symlink(target, filepath.Join(dir, "hashdirs")); err != nil {
 		t.Skip(err)
 	}
-	t.Setenv(CARAPACE_SHELL_STATE, dir)
+	t.Setenv(env.CARAPACE_SHELL_STATE, dir)
 
-	if got := stateValue("hashdirs"); got != "" {
+	if got := Value("hashdirs"); got != "" {
 		t.Fatalf("got %v", got)
 	}
 }
@@ -63,9 +65,9 @@ func TestStateValueSizeCap(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "hashdirs"), []byte(strings.Repeat("a", maxStateBytes+1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(CARAPACE_SHELL_STATE, dir)
+	t.Setenv(env.CARAPACE_SHELL_STATE, dir)
 
-	if got := stateValue("hashdirs"); got != "" {
+	if got := Value("hashdirs"); got != "" {
 		t.Fatalf("got %v", got)
 	}
 }
@@ -120,7 +122,7 @@ func TestPruneStateDirs(t *testing.T) {
 	}
 }
 
-func TestStartStatePrune(t *testing.T) {
+func TestPrune(t *testing.T) {
 	uid := t.TempDir()
 	stale := make([]string, 0, pruneThreshold+1)
 	for i := 0; i < pruneThreshold+1; i++ {
@@ -138,16 +140,9 @@ func TestStartStatePrune(t *testing.T) {
 		stale = append(stale, path)
 	}
 
-	t.Setenv(CARAPACE_SHELL_STATE, filepath.Join(uid, "99999"))
-	StartStatePrune()
+	t.Setenv(env.CARAPACE_SHELL_STATE, filepath.Join(uid, "99999"))
+	Prune()
 
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if _, err := os.Stat(stale[0]); os.IsNotExist(err) {
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
 	if _, err := os.Stat(stale[0]); !os.IsNotExist(err) {
 		t.Errorf("stale directory not removed: %v", err)
 	}

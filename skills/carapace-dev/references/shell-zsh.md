@@ -392,7 +392,7 @@ Values starting with `~/` (home directory) or matching a named directory prefix 
 
 This ensures `~/Documents` appears as `~/Documents` in the completion list (not `\~/Documents`) and is properly expanded by zsh when inserted.
 
-The `NamedDirectories` map is populated at init time from `env.Hashdirs()`, which reads the `hashdirs` state file within `CARAPACE_SHELL_STATE`:
+The `NamedDirectories` map is populated at init time from `state.Value("hashdirs")`, which reads the `hashdirs` state file within `CARAPACE_SHELL_STATE`:
 
 ```go
 func init() {

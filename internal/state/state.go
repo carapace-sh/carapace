@@ -1,4 +1,6 @@
-package env
+// Package state provides access to the state directory
+// provided by the calling shell through CARAPACE_SHELL_STATE.
+package state
 
 import (
 	"io"
@@ -7,6 +9,8 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	"github.com/carapace-sh/carapace/internal/env"
 )
 
 const maxStateBytes = 1 << 20 // 1 MiB per state file
@@ -20,15 +24,18 @@ const stateTTL = time.Hour
 // prune is started, so healthy systems never pay for it.
 const pruneThreshold = 16
 
-// StartStatePrune removes state directories of shells that stopped updating
-// them within the TTL. It is meant to be called when a completion is executed,
-// so that the asynchronous prune never delays the completion itself.
-func StartStatePrune() {
-	if dir := os.Getenv(CARAPACE_SHELL_STATE); dir != "" && filepath.IsAbs(dir) {
-		if entries, err := os.ReadDir(filepath.Dir(filepath.Clean(dir))); err == nil && len(entries) > pruneThreshold {
-			go pruneStateDirs(dir)
-		}
+// Prune removes state directories of shells that stopped updating
+// them within the TTL. It does nothing unless more sibling state
+// directories than the threshold exist within the same user scope.
+func Prune() {
+	dir := os.Getenv(env.CARAPACE_SHELL_STATE)
+	if dir == "" || !filepath.IsAbs(dir) {
+		return
 	}
+	if entries, err := os.ReadDir(filepath.Dir(filepath.Clean(dir))); err != nil || len(entries) <= pruneThreshold {
+		return
+	}
+	pruneStateDirs(dir)
 }
 
 // pruneStateDirs removes per-pid state directories whose newest state file is
@@ -96,12 +103,12 @@ func ownedByCurrentUser(info os.FileInfo) bool {
 	return stat.Uid == uint32(os.Getuid())
 }
 
-// stateValue returns the content of a state file from the directory
+// Value returns the content of a state file from the directory
 // provided by the calling shell through CARAPACE_SHELL_STATE.
 // Only absolute paths pointing to a regular file below the size cap are used,
 // so that a tampered value cannot cause arbitrary file reads.
-func stateValue(name string) string {
-	dir := os.Getenv(CARAPACE_SHELL_STATE)
+func Value(name string) string {
+	dir := os.Getenv(env.CARAPACE_SHELL_STATE)
 	if dir == "" || !filepath.IsAbs(dir) {
 		return ""
 	}

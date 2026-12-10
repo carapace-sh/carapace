@@ -58,7 +58,7 @@ All defined in `internal/env/env.go`:
 | `CARAPACE_SHELL` | `CARAPACE_SHELL` | Overrides the assumed calling shell for compline patching |
 | `CARAPACE_TOOLTIP` | `CARAPACE_TOOLTIP` | Enable tooltip style |
 | `CARAPACE_UNFILTERED` | `CARAPACE_UNFILTERED` | Skip prefix filtering |
-| `CARAPACE_ZSH_HASH_DIRS` | `CARAPACE_ZSH_HASH_DIRS` | Zsh hash directories |
+| `CARAPACE_SHELL_STATE` | `CARAPACE_SHELL_STATE` | Directory provided by the calling shell for passing state files |
 | `CLICOLOR` | `CLICOLOR` | Disable color (standard CLI convention) |
 | `NO_COLOR` | `NO_COLOR` | Disable color (standard NO_COLOR convention) |
 

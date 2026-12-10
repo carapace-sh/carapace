@@ -25,9 +25,9 @@ const (
 	CARAPACE_NOSPACE            = "CARAPACE_NOSPACE"            // nospace suffixes
 	CARAPACE_SANDBOX            = "CARAPACE_SANDBOX"            // mock context for sandbox tests
 	CARAPACE_SHELL              = "CARAPACE_SHELL"              // overrides the assumed calling shell for compline patching
+	CARAPACE_SHELL_STATE        = "CARAPACE_SHELL_STATE"        // directory provided by the calling shell for passing state files
 	CARAPACE_TOOLTIP            = "CARAPACE_TOOLTIP"            // enable tooltip style
 	CARAPACE_UNFILTERED         = "CARAPACE_UNFILTERED"         // skip the final filtering step
-	CARAPACE_ZSH_HASH_DIRS      = "CARAPACE_ZSH_HASH_DIRS"      // zsh hash directories
 	CARAPACE_ZSH_STYLE_LIMIT    = "CARAPACE_ZSH_STYLE_LIMIT"    // max values to style in zsh
 	CLICOLOR                    = "CLICOLOR"                    // disable color
 	NO_COLOR                    = "NO_COLOR"                    // disable color
@@ -48,8 +48,11 @@ func Lenient() bool {
 	return getBool(CARAPACE_LENIENT)
 }
 
+// Hashdirs returns the zsh named directory table
+// read from the hashdirs state file within the directory
+// provided by the calling shell through CARAPACE_SHELL_STATE.
 func Hashdirs() string {
-	return os.Getenv(CARAPACE_ZSH_HASH_DIRS)
+	return stateValue("hashdirs")
 }
 
 func ZshStyleLimit() int {

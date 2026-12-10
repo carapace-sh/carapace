@@ -68,11 +68,11 @@ type state int
 const (
 	DEFAULT_STATE state = iota
 	// Word starts with `"`.
-	// Values need to end with `"` as well.
+	// Values end with `"` together with the space suffix, NoSpace values keep the quote open.
 	// Weirdly regardless whether there are additional quotes within the word.
 	QUOTING_ESCAPING_STATE
 	// Word starts with `'`.
-	// Values need to end with `'` as well.
+	// Values end with `'` together with the space suffix, NoSpace values keep the quote open.
 	// Weirdly regardless whether there are additional quotes within the word.
 	QUOTING_STATE
 	// Word starts and ends with `"`.
@@ -123,11 +123,9 @@ func ActionRawValues(currentWord string, meta common.Meta, values common.RawValu
 			case QUOTING_ESCAPING_STATE:
 				value = quotingEscapingReplacer.Replace(value)
 				value = describeReplacer.Replace(value)
-				value = value + `"`
 			case QUOTING_STATE:
 				value = quotingReplacer.Replace(value)
 				value = describeReplacer.Replace(value)
-				value = value + `'`
 			case FULL_QUOTING_ESCAPING_STATE:
 				value = quotingEscapingReplacer.Replace(value)
 				value = describeReplacer.Replace(value)
@@ -141,6 +139,10 @@ func ActionRawValues(currentWord string, meta common.Meta, values common.RawValu
 
 			if !meta.Nospace.Matches(val.Value) {
 				switch state {
+				case QUOTING_ESCAPING_STATE:
+					value += `" `
+				case QUOTING_STATE:
+					value += `' `
 				case FULL_QUOTING_ESCAPING_STATE, FULL_QUOTING_STATE: // nospace workaround
 				default:
 					value += " "

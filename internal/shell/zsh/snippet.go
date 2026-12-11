@@ -17,17 +17,19 @@ func Snippet(cmd *cobra.Command) string {
 // SnippetMulti creates a multi-completer zsh completion script.
 func SnippetMulti(names []string, defaultName string, snippetFuncs string) string {
 	return fmt.Sprintf(`#compdef %[3]v
+# shellcheck shell=bash disable=SC1087,SC2034,SC2086,SC2124,SC2154,SC2155,SC2174
 %[4]vfunction _%[1]v_completer {
   local command="$(basename $words[1])"
   local compline=${words[@]:0:$CURRENT}
   local IFS=$'\n'
   local lines
 
-  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="$(hash -d)" %[2]v "${command}" _carapace zsh 2>/dev/null)"
+  local state_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/carapace/state/${UID:-$(id -u)}/$$"
+  mkdir -m 700 -p "${state_dir}" 2>/dev/null && [ -O "${state_dir}" ] && hash -d > "${state_dir}/hashdirs" 2>/dev/null
+  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_SHELL_STATE="${state_dir}" %[2]v "${command}" _carapace zsh 2>/dev/null)"
 
   local zstyle message noprefix data
   IFS=$'\001' read -r -d '' zstyle message noprefix data <<<"${lines}"
-  # shellcheck disable=SC2154
   zstyle ":completion:${curcontext}:*" list-colors "${zstyle}"
   zstyle ":completion:${curcontext}:*" group-name ''
   [ -z "$message" ] || _message -r "${message}"
@@ -36,7 +38,6 @@ func SnippetMulti(names []string, defaultName string, snippetFuncs string) strin
   local block tag suffix displays values displaysArr valuesArr
   while IFS=$'\002' read -r -d $'\002' block; do
     IFS=$'\003' read -r -d '' tag suffix displays values <<<"${block}"
-    # shellcheck disable=SC2034
     IFS=$'\n' read -r -d $'\004' -A displaysArr <<<"${displays}"$'\004'
     IFS=$'\n' read -r -d $'\004' -A valuesArr <<<"${values}"$'\004'
   
@@ -64,16 +65,18 @@ func SnippetSingle(command string, explicitCommand bool) string {
 	}
 
 	return fmt.Sprintf(`#compdef %[1]v
+# shellcheck shell=bash disable=SC1087,SC2034,SC2086,SC2124,SC2154,SC2155,SC2174
 function _%[1]v_completion {
   local compline=${words[@]:0:$CURRENT}
   local IFS=$'\n'
   local lines
 
-  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_ZSH_HASH_DIRS="$(hash -d)" %[2]v 2>/dev/null)"
+  local state_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/carapace/state/${UID:-$(id -u)}/$$"
+  mkdir -m 700 -p "${state_dir}" 2>/dev/null && [ -O "${state_dir}" ] && hash -d > "${state_dir}/hashdirs" 2>/dev/null
+  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_SHELL_STATE="${state_dir}" %[2]v 2>/dev/null)"
 
   local zstyle message noprefix data
   IFS=$'\001' read -r -d '' zstyle message noprefix data <<<"${lines}"
-  # shellcheck disable=SC2154
   zstyle ":completion:${curcontext}:*" list-colors "${zstyle}"
   zstyle ":completion:${curcontext}:*" group-name ''
   [ -z "$message" ] || _message -r "${message}"
@@ -82,7 +85,6 @@ function _%[1]v_completion {
   local block tag suffix displays values displaysArr valuesArr
   while IFS=$'\002' read -r -d $'\002' block; do
     IFS=$'\003' read -r -d '' tag suffix displays values <<<"${block}"
-    # shellcheck disable=SC2034
     IFS=$'\n' read -r -d $'\004' -A displaysArr <<<"${displays}"$'\004'
     IFS=$'\n' read -r -d $'\004' -A valuesArr <<<"${values}"$'\004'
   

@@ -1015,7 +1015,7 @@ _myapp_completion() {
 | `_message -r` | Display error/usage messages in completion area |
 | `compquote` guard | Prevent execution outside completion context |
 | `CARAPACE_COMPLINE` | Environment variable for raw command line (carapace-specific) |
-| `CARAPACE_ZSH_HASH_DIRS` | Named directory mappings (carapace-specific) |
+| `CARAPACE_SHELL_STATE` | Directory provided by the calling shell for passing state files, e.g. named directory mappings (carapace-specific) |
 
 ### The compquote Guard Pattern
 

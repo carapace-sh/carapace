@@ -146,6 +146,7 @@ func TestAction(t *testing.T) {
 			Expect(carapace.ActionValues("userA", "userB").
 				Suffix(":").
 				NoSpace(':').
+				Removable(':').
 				Usage("ActionMultiParts()"))
 
 		s.Run("action", "--multiparts", "userA:").
@@ -158,12 +159,14 @@ func TestAction(t *testing.T) {
 			Expect(carapace.ActionValues("DIRECTORY", "FILE", "VALUE").
 				Suffix("=").
 				NoSpace(',', '=').
+				Removable(',').
 				Usage("ActionMultiParts(...ActionMultiParts...)"))
 
 		s.Run("action", "--multiparts-nested", "VALUE=").
 			Expect(carapace.ActionValues("one", "two", "three").
 				Prefix("VALUE=").
 				NoSpace().
+				Removable(',').
 				Usage("ActionMultiParts(...ActionMultiParts...)"))
 
 		s.Run("action", "--multiparts-nested", "VALUE=two,").
@@ -171,6 +174,7 @@ func TestAction(t *testing.T) {
 				Prefix("VALUE=two,").
 				Suffix("=").
 				NoSpace(',', '=').
+				Removable(',').
 				Usage("ActionMultiParts(...ActionMultiParts...)"))
 
 		s.Run("action", "--multiparts-nested", "VALUE=two,DIRECTORY=").
@@ -179,7 +183,7 @@ func TestAction(t *testing.T) {
 				StyleF(style.ForPath).
 				Prefix("VALUE=two,DIRECTORY=").
 				NoSpace().
-				Removable('/').
+				Removable(',', '/').
 				Usage("ActionMultiParts(...ActionMultiParts...)"))
 
 		s.Run("action", "--styled-values", "s").
@@ -318,6 +322,7 @@ func TestAttached(t *testing.T) {
 			Expect(carapace.ActionValues("one", "two", "three").
 				Prefix("--multiparts-nested=VALUE=").
 				NoSpace().
+				Removable(',').
 				Usage("ActionMultiParts(...ActionMultiParts...)"))
 
 		s.Run("action", "--multiparts-nested=VALUE=two,DIRECTORY=").
@@ -326,7 +331,7 @@ func TestAttached(t *testing.T) {
 				StyleF(style.ForPath).
 				Prefix("--multiparts-nested=VALUE=two,DIRECTORY=").
 				NoSpace().
-				Removable('/').
+				Removable(',', '/').
 				Usage("ActionMultiParts(...ActionMultiParts...)"))
 	})
 }

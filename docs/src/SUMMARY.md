@@ -27,6 +27,7 @@
     - [NoSpace](./carapace/action/noSpace.md)
     - [Prefix](./carapace/action/prefix.md)
     - [Quote](./carapace/action/quote.md)
+    - [Removable](./carapace/action/removable.md)
     - [Retain](./carapace/action/retain.md)
     - [Shift](./carapace/action/shift.md)
     - [Split](./carapace/action/split.md)

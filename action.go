@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"time"
+	"unicode"
 
 	shlex "github.com/carapace-sh/carapace-shlex/v2"
 	"github.com/carapace-sh/carapace/internal/cache"
@@ -235,6 +236,31 @@ func (a Action) NoSpace(suffixes ...rune) Action {
 			a.meta.Nospace.Add('*')
 		}
 		a.meta.Nospace.Add(suffixes...)
+		return a
+	})
+}
+
+// Removable marks the trailing character of matching values as structural,
+// i.e. part of the value's syntax rather than its content (e.g. the `/` of a
+// directory or the `=` of an optarg), so shells with native support may insert
+// and remove it through their own mechanism instead of baking it into the
+// value. Values of shells without support keep the current behavior. Implies
+// NoSpace for the given characters.
+//
+// Only single structural characters are accepted: there is no wildcard
+// semantics here, as a value's structural suffix is specific to the value
+// itself. The wildcard rune `*` and control characters are ignored.
+//
+//	carapace.ActionValues("user@", "other").Removable('@')
+func (a Action) Removable(suffixes ...rune) Action {
+	return ActionCallback(func(c Context) Action {
+		for _, suffix := range suffixes {
+			if suffix == '*' || unicode.IsControl(suffix) {
+				continue
+			}
+			a.meta.Nospace.Add(suffix)
+			a.meta.Removable.Add(suffix)
+		}
 		return a
 	})
 }

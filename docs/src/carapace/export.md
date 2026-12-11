@@ -5,11 +5,12 @@ It is used to exchange completions between commands with [ActionImport] as well 
 
 ```go	
 type Export struct {
-	version  string   `json:"version"`
-	messages []string `json:"messages"`
-	nospace  string   `json:"nospace"`
-	usage    string   `json:"usage"`
-	values   []struct {
+	version   string   `json:"version"`
+	messages  []string `json:"messages"`
+	nospace   string   `json:"nospace"`
+	removable string   `json:"removable"`
+	usage     string   `json:"usage"`
+	values    []struct {
 		value       string `json:"value"`
 		display     string `json:"display"`
 		description string `json:"description,omitempty"`
@@ -19,13 +20,14 @@ type Export struct {
 }
 ```
 
-| Key            | Description                                                    |
-|----------------|----------------------------------------------------------------|
-| version        | version of `carapace` being used                               | 
-| messages       | list of error messages                                         | 
-| nospace        | character suffixes that prevent space suffix (`*` matches all) | 
-| usage          | usage message                                                  | 
-| values         | list of completion values                                      | 
+| Key            | Description                                                                        |
+|----------------|------------------------------------------------------------------------------------|
+| version        | version of `carapace` being used                                                   | 
+| messages       | list of error messages                                                             | 
+| nospace        | character suffixes that prevent space suffix (`*` matches all)                     | 
+| removable      | character suffixes marked as structural, shells may remove them (literal characters only, `*` has no wildcard meaning) | 
+| usage          | usage message                                                                      | 
+| values         | list of completion values                                                          | 
 | -              |                                                                | 
 |	value          | value to insert                                                |
 |	display        | value to display during completion                             |

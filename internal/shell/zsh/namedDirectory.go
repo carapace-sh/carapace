@@ -3,7 +3,7 @@ package zsh
 import (
 	"strings"
 
-	cstate "github.com/carapace-sh/carapace/internal/state"
+	cstate "github.com/carapace-sh/carapace/pkg/state"
 )
 
 type namedDirectories map[string]string

@@ -10,8 +10,8 @@ import (
 	"github.com/carapace-sh/carapace/internal/shell/cmd_clink"
 	"github.com/carapace-sh/carapace/internal/shell/compline"
 	"github.com/carapace-sh/carapace/internal/shell/nushell"
-	"github.com/carapace-sh/carapace/internal/state"
 	"github.com/carapace-sh/carapace/pkg/ps"
+	"github.com/carapace-sh/carapace/pkg/state"
 	"github.com/spf13/cobra"
 )
 

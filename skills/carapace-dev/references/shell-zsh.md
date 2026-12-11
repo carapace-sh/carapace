@@ -139,7 +139,7 @@ Instead of passing the full `hash -d` table through the environment, the snippet
 
 The state directory is a fixed per-pid target (`carapace/state/<uid>/<pid>`) beneath `XDG_RUNTIME_DIR`, the memory-backed location guaranteed by the XDG spec; `${TMPDIR:-/tmp}` is the fallback. It is created with mode 0700 and reused by every completion of the same shell, so the script itself never removes anything. Stale directories of dead shells are pruned by the Go side once more than 16 sibling directories accumulate within the same user scope: directories whose newest state file is older than 15 minutes, owned by the current user only, are removed asynchronously when a completion executes. A shell that loses its directory simply recreates it on the next completion; between prunes, the operating system reclaims the tmpfs at logout anyway.
 
-The scope is always a per-user directory below a `carapace` root (`carapace/state/<uid>`). Companion snippets that follow the same layout (carapace-bin writes builtin state under `carapace/builtins/<uid>/<pid>`) are pruned by the same mechanism when their own completions run, as they set `CARAPACE_SHELL_STATE` to their scope and rewrite their files on every completion.
+The scope is always a per-user directory below a `carapace` root (`carapace/state/<uid>`), defined by `state.Scope`. Companion snippets that follow the same layout (carapace-bin writes builtin state under the same scope) are pruned by the same mechanism when their own completions run, as they set `CARAPACE_SHELL_STATE` to their scope and rewrite their files on every completion; the per-shell setup fragment they need is provided by `state.Snippet(shell)`.
 
 **3. Invoke the completer with the command line as environment variable**
 

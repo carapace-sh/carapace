@@ -8,7 +8,7 @@ import (
 func TestSnippet(t *testing.T) {
 	for _, shell := range []string{"bash", "bash-ble", "oil", "zsh", "fish", "nushell", "elvish", "xonsh"} {
 		t.Run(shell, func(t *testing.T) {
-			snippet, err := Snippet(shell)
+			snippet, err := Snippet(shell, "echo hello")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -24,8 +24,8 @@ func TestSnippet(t *testing.T) {
 			if strings.Contains(snippet, "rm -rf") || strings.Contains(snippet, "rm ") {
 				t.Errorf("snippet removes state directories instead of leaving cleanup to Prune:\n%v", snippet)
 			}
-			if strings.Contains(snippet, "builtins") {
-				t.Errorf("snippet uses a scope other than %v:\n%v", Scope, snippet)
+			if !strings.Contains(snippet, "echo hello") {
+				t.Errorf("snippet does not contain the given content:\n%v", snippet)
 			}
 		})
 	}
@@ -34,7 +34,7 @@ func TestSnippet(t *testing.T) {
 func TestSnippetPosix(t *testing.T) {
 	for _, shell := range []string{"bash", "bash-ble", "oil", "zsh"} {
 		t.Run(shell, func(t *testing.T) {
-			snippet, err := Snippet(shell)
+			snippet, err := Snippet(shell, "compgen -b > \"$_carapace_state/builtins\"")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -43,6 +43,8 @@ func TestSnippetPosix(t *testing.T) {
 				"mkdir -m 700 -p",
 				`[ -O "$_carapace_state" ]`,
 				`export CARAPACE_SHELL_STATE="$_carapace_state"`,
+				"unset CARAPACE_SHELL_STATE",
+				`  compgen -b > "$_carapace_state/builtins"`,
 			} {
 				if !strings.Contains(snippet, expected) {
 					t.Errorf("snippet does not contain %q:\n%v", expected, snippet)
@@ -53,7 +55,7 @@ func TestSnippetPosix(t *testing.T) {
 }
 
 func TestSnippetUnknownShell(t *testing.T) {
-	if _, err := Snippet("csh"); err == nil {
+	if _, err := Snippet("csh", ""); err == nil {
 		t.Fatal("expected error for unsupported shell")
 	}
 }

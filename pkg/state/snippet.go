@@ -17,64 +17,88 @@ const Scope = "carapace/state"
 // permissions after an ownership check, and makes it available for
 // the completion invocation:
 //
-//   - bash, bash-ble, oil, zsh: assigns and exports CARAPACE_SHELL_STATE
-//     as a function-local variable ($_carapace_state remains available)
-//   - fish: exports CARAPACE_SHELL_STATE ($_carapace_state)
+//   - bash, bash-ble, oil, zsh: exports CARAPACE_SHELL_STATE within the
+//     given content ($_carapace_state remains available)
+//   - fish: exports CARAPACE_SHELL_STATE within the given content ($_carapace_state)
 //   - nushell: assigns $carapace_state, for with-env usage
-//   - elvish: assigns $carapace-state, requires "use path" (requires it
-//     for the path:is-dir check)
+//   - elvish: assigns $carapace-state, requires "use path" (path:is-dir check)
 //   - xonsh: assigns carapace_state and carapace_env['CARAPACE_SHELL_STATE']
 //
-// When the directory cannot be created safely, CARAPACE_SHELL_STATE is
-// unset or left empty, so completion degrades gracefully. Cleanup is
-// left to Prune; snippets must not remove anything themselves.
-func Snippet(shell string) (string, error) {
+// The given content is dialect code writing the state files; it is
+// placed where the state directory is known to be usable and must not
+// carry leading indentation. When the directory cannot be created
+// safely, CARAPACE_SHELL_STATE is unset or left empty, so completion
+// degrades gracefully. Cleanup is left to Prune; snippets must not
+// remove anything themselves.
+func Snippet(shell, content string) (string, error) {
 	switch shell {
 	case "bash", "bash-ble", "oil", "zsh":
-		return posixSnippet, nil
+		return splice(posixPrefix, content, posixSuffix, "  "), nil
 	case "fish":
-		return fishSnippet, nil
+		return splice(fishPrefix, content, fishSuffix, "  "), nil
 	case "nushell":
-		return nushellSnippet, nil
+		return splice(nushellPrefix, content, "", ""), nil
 	case "elvish":
-		return elvishSnippet, nil
+		return splice(elvishPrefix, content, "", ""), nil
 	case "xonsh":
-		return xonshSnippet, nil
+		return splice(xonshPrefix, content, xonshSuffix, ""), nil
 	default:
 		return "", fmt.Errorf("unsupported shell: %v", shell)
 	}
 }
 
-var posixSnippet = fmt.Sprintf(`local _carapace_state="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/%[1]v/${UID:-$(id -u)}/$$"
-if mkdir -m 700 -p "$_carapace_state" 2>/dev/null && [ -O "$_carapace_state" ] && [ ! -L "$_carapace_state" ]; then
-  export CARAPACE_SHELL_STATE="$_carapace_state"
-else
-  unset CARAPACE_SHELL_STATE
-fi`, Scope)
+// splice joins prefix, indented content and suffix into a fragment.
+func splice(prefix, content, suffix, indent string) string {
+	var b strings.Builder
+	b.WriteString(prefix)
+	b.WriteString("\n")
+	if content != "" {
+		for _, line := range strings.Split(strings.Trim(content, "\n"), "\n") {
+			b.WriteString(indent)
+			b.WriteString(line)
+			b.WriteString("\n")
+		}
+	}
+	if suffix != "" {
+		b.WriteString(suffix)
+		b.WriteString("\n")
+	}
+	return b.String()
+}
 
-var fishSnippet = fmt.Sprintf(`set --local _carapace_base ""
+var posixPrefix = fmt.Sprintf(`local _carapace_state="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/%v/${UID:-$(id -u)}/$$"
+if mkdir -m 700 -p "$_carapace_state" 2>/dev/null && [ -O "$_carapace_state" ] && [ ! -L "$_carapace_state" ]; then
+  export CARAPACE_SHELL_STATE="$_carapace_state"`, Scope)
+
+var posixSuffix = `else
+  unset CARAPACE_SHELL_STATE
+fi`
+
+var fishPrefix = fmt.Sprintf(`set --local _carapace_base ""
 if set -q XDG_RUNTIME_DIR; and test -d "$XDG_RUNTIME_DIR"; and test -O "$XDG_RUNTIME_DIR"; and not test -L "$XDG_RUNTIME_DIR"
   set _carapace_base "$XDG_RUNTIME_DIR"
 else
   set _carapace_base (set -q TMPDIR; and echo $TMPDIR; or echo /tmp)
 end
-set --local _carapace_state "$_carapace_base/%[1]v/"(id -u)"/"(string replace -r '.*\.' '' -- %%self)
+set --local _carapace_state "$_carapace_base/%v/"(id -u)"/"(string replace -r '.*\.' '' -- %%self)
 if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; and test -O "$_carapace_state"; and not test -L "$_carapace_state"
-  set --local --export CARAPACE_SHELL_STATE "$_carapace_state"
-else
-  set -e CARAPACE_SHELL_STATE
-end`, Scope)
+  set --local --export CARAPACE_SHELL_STATE "$_carapace_state"`, Scope)
 
-var nushellSnippet = fmt.Sprintf(`let carapace_state = (if (($env.XDG_RUNTIME_DIR? | default "") != "") and (($env.XDG_RUNTIME_DIR | path type) == "dir") {
+var fishSuffix = `else
+  set -e CARAPACE_SHELL_STATE
+end`
+
+var nushellPrefix = fmt.Sprintf(`let carapace_state = (if (($env.XDG_RUNTIME_DIR? | default "") != "") and (($env.XDG_RUNTIME_DIR | path type) == "dir") {
   $env.XDG_RUNTIME_DIR
 } else {
   ($env.TMPDIR? | default '/tmp')
-} | path join %[2]v (id -u | into string) ($nu.pid | into string))
-mkdir $carapace_state`, Scope, strings.Join(strings.Split(Scope, "/"), " "))
+} | path join %v (id -u | into string) ($nu.pid | into string))
+mkdir $carapace_state`, strings.Join(strings.Split(Scope, "/"), " "))
 
-var elvishSnippet = fmt.Sprintf(`var carapace-state = (if (and (has-env XDG_RUNTIME_DIR) (path:is-dir $E:XDG_RUNTIME_DIR)) { path:join $E:XDG_RUNTIME_DIR %[2]v (to-string (num (id -u))) (to-string (num $pid)) } else { path:join (if (has-env TMPDIR) { get-env TMPDIR } else { put /tmp }) %[2]v (to-string (num (id -u))) (to-string (num $pid)) })
-mkdir -p -m 700 $carapace-state`, Scope, strings.ReplaceAll(Scope, "/", " "))
+var elvishPrefix = fmt.Sprintf(`var carapace-state = (if (and (has-env XDG_RUNTIME_DIR) (path:is-dir $E:XDG_RUNTIME_DIR)) { path:join $E:XDG_RUNTIME_DIR %v (to-string (num (id -u))) (to-string (num $pid)) } else { path:join (if (has-env TMPDIR) { get-env TMPDIR } else { put /tmp }) %v (to-string (num (id -u))) (to-string (num $pid)) })
+mkdir -p -m 700 $carapace-state`, strings.ReplaceAll(Scope, "/", " "), strings.ReplaceAll(Scope, "/", " "))
 
-var xonshSnippet = fmt.Sprintf(`carapace_state = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or __import__('tempfile').gettempdir(), '%[2]v', '%[3]v', str(os.getuid()), str(os.getpid()))
-os.makedirs(carapace_state, mode=0o700, exist_ok=True)
-carapace_env['CARAPACE_SHELL_STATE'] = carapace_state`, Scope, strings.Split(Scope, "/")[0], strings.Split(Scope, "/")[1])
+var xonshPrefix = fmt.Sprintf(`carapace_state = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or __import__('tempfile').gettempdir(), '%v', '%v', str(os.getuid()), str(os.getpid()))
+os.makedirs(carapace_state, mode=0o700, exist_ok=True)`, strings.Split(Scope, "/")[0], strings.Split(Scope, "/")[1])
+
+var xonshSuffix = `carapace_env['CARAPACE_SHELL_STATE'] = carapace_state`

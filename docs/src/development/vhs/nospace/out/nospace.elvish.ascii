@@ -6,7 +6,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> example modifier --nospace o
+> example modifier --nosuffix o
 
 
 
@@ -14,7 +14,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> example modifier --nospace o
+> example modifier --nosuffix o
 
 
 
@@ -22,7 +22,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> example modifier --nospace 'one,'
+> example modifier --nosuffix 'one,'
  COMPLETING argument
 one,
 
@@ -30,7 +30,7 @@ one,
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> example modifier --nospace 'one,'
+> example modifier --nosuffix 'one,'
  COMPLETING argument
 one,
 

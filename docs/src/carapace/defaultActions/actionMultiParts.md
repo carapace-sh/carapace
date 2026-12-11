@@ -21,8 +21,8 @@ carapace.ActionMultiParts(":", func(c carapace.Context) carapace.Action {
 
 - Values **must not** contain the separator as a simple `strings.Split()` is used to separate the parts.
 - It is however **allowed as suffix** to enable fluent tab completion (like `/` for a directory).
-- The divider is implicitly added to [`NoSpace`]
-- If no suffix is added [`NoSpace`] can be used in the preceding parts to prevent a space suffix.
+- The divider is implicitly added to [`NoSuffix`]
+- If no suffix is added [`NoSuffix`] can be used in the preceding parts to prevent a space suffix.
 
 ![](./actionMultiParts.cast)
 
@@ -43,11 +43,11 @@ carapace.ActionMultiParts(",", func(cEntries carapace.Context) carapace.Action {
 		case 1:
 			switch c.Parts[0] {
 			case "FILE":
-				return carapace.ActionFiles("").NoSpace()
+				return carapace.ActionFiles("").NoSuffix()
 			case "DIRECTORY":
-				return carapace.ActionDirectories().NoSpace()
+				return carapace.ActionDirectories().NoSuffix()
 			case "VALUE":
-				return carapace.ActionValues("one", "two", "three").NoSpace()
+				return carapace.ActionValues("one", "two", "three").NoSuffix()
 			default:
 				return carapace.ActionValues()
 
@@ -62,4 +62,4 @@ carapace.ActionMultiParts(",", func(cEntries carapace.Context) carapace.Action {
 ![](./actionMultiParts-nested.cast)
 
 [`ActionMultiParts`]:https://pkg.go.dev/github.com/carapace-sh/carapace#ActionMultiParts
-[`NoSpace`]:../action/noSpace.md
+[`NoSuffix`]:../action/noSuffix.md

@@ -3,7 +3,7 @@ package common
 type Meta struct {
 	Messages Messages      `json:"messages"`
 	NoPrefix PrefixMatcher `json:"noprefix"`
-	Nospace  SuffixMatcher `json:"nospace"`
+	Nospace  SuffixMatcher `json:"nospace"` // TODO rename to NoSuffix (see #1368)
 	// Removable marks the trailing character as structural (e.g. the `/` of a
 	// directory or the `=` of an optarg), meaning shells with native support
 	// may insert and remove it through their own mechanism instead of baking

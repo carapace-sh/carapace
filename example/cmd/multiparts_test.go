@@ -21,54 +21,54 @@ func TestMultiparts(t *testing.T) {
 		s.Run("multiparts", "").
 			Expect(carapace.ActionValues("DIRECTORY", "FILE", "VALUE").
 				Suffix("=").
-				NoSpace(',', '='))
+				NoSuffix(',', '='))
 
 		s.Run("multiparts", "D").
 			Expect(carapace.ActionValues("DIRECTORY").
 				Suffix("=").
-				NoSpace(',', '='))
+				NoSuffix(',', '='))
 
 		s.Run("multiparts", "DIRECTORY").
 			Expect(carapace.ActionValues("DIRECTORY").
 				Suffix("=").
-				NoSpace(',', '='))
+				NoSuffix(',', '='))
 
 		s.Run("multiparts", "DIRECTORY=").
 			Expect(carapace.ActionValues("dirA/", "dirB/").
 				Tag("directories").
 				StyleF(style.ForPath).
 				Prefix("DIRECTORY=").
-				NoSpace(',', '/', '=').
+				NoSuffix(',', '/', '=').
 				Removable('/'))
 
 		s.Run("multiparts", "VALUE=").
 			Expect(carapace.ActionValues("one", "two", "three").
 				Prefix("VALUE=").
-				NoSpace(',', '='))
+				NoSuffix(',', '='))
 
 		s.Run("multiparts", "VALUE=o").
 			Expect(carapace.ActionValues("one").
 				Prefix("VALUE=").
-				NoSpace(',', '='))
+				NoSuffix(',', '='))
 
 		s.Run("multiparts", "VALUE=one,").
 			Expect(carapace.ActionValues("DIRECTORY", "FILE").
 				Prefix("VALUE=one,").
 				Suffix("=").
-				NoSpace(',', '='))
+				NoSuffix(',', '='))
 
 		s.Run("multiparts", "VALUE=one,F").
 			Expect(carapace.ActionValues("FILE").
 				Prefix("VALUE=one,").
 				Suffix("=").
-				NoSpace(',', '='))
+				NoSuffix(',', '='))
 
 		s.Run("multiparts", "VALUE=one,FILE=").
 			Expect(carapace.ActionValues("dirA/", "dirB/", "file5.go").
 				Tag("files").
 				StyleF(style.ForPath).
 				Prefix("VALUE=one,FILE=").
-				NoSpace(',', '/', '=').
+				NoSuffix(',', '/', '=').
 				Removable('/'))
 
 		s.Run("multiparts", "VALUE=one,FILE=dirB/").
@@ -77,7 +77,7 @@ func TestMultiparts(t *testing.T) {
 				Prefix("dirB/").
 				StyleF(style.ForPath).
 				Prefix("VALUE=one,FILE=").
-				NoSpace(',', '/', '=').
+				NoSuffix(',', '/', '=').
 				Removable('/'))
 
 		s.Run("multiparts", "--none-zero", "").
@@ -97,7 +97,7 @@ func TestMultiparts(t *testing.T) {
 				"a", "zero",
 				"b", "zero",
 			).
-				NoSpace().
+				NoSuffix().
 				Style(style.Blue).
 				Usage("multiparts without divider limited to 2"))
 
@@ -108,7 +108,7 @@ func TestMultiparts(t *testing.T) {
 				"c", "default",
 			).
 				Prefix("a").
-				NoSpace().
+				NoSuffix().
 				Style(style.Red).
 				Usage("multiparts without divider limited to 2"))
 
@@ -118,7 +118,7 @@ func TestMultiparts(t *testing.T) {
 				"c", "default",
 			).
 				Prefix("ab").
-				NoSpace().
+				NoSuffix().
 				Style(style.Red).
 				Usage("multiparts without divider limited to 2"))
 
@@ -127,7 +127,7 @@ func TestMultiparts(t *testing.T) {
 				"a", "default",
 			).
 				Prefix("abc").
-				NoSpace().
+				NoSuffix().
 				Style(style.Red).
 				Usage("multiparts without divider limited to 2"))
 
@@ -138,7 +138,7 @@ func TestMultiparts(t *testing.T) {
 				"c", "one",
 			).
 				Prefix("a").
-				NoSpace().
+				NoSuffix().
 				Style(style.Red).
 				Usage("multiparts without divider limited to 3"))
 
@@ -150,7 +150,7 @@ func TestMultiparts(t *testing.T) {
 				"d", "default",
 			).
 				Prefix("ab").
-				NoSpace().
+				NoSuffix().
 				Style(style.Green).
 				Usage("multiparts without divider limited to 3"))
 
@@ -161,7 +161,7 @@ func TestMultiparts(t *testing.T) {
 				"d", "default",
 			).
 				Prefix("abc").
-				NoSpace().
+				NoSuffix().
 				Style(style.Green).
 				Usage("multiparts without divider limited to 3"))
 
@@ -171,7 +171,7 @@ func TestMultiparts(t *testing.T) {
 				"b", "default",
 			).
 				Prefix("abcd").
-				NoSpace().
+				NoSuffix().
 				Style(style.Green).
 				Usage("multiparts without divider limited to 3"))
 	})

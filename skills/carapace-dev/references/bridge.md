@@ -76,13 +76,13 @@ This enables `bridge.ActionCobra()()` style usage where the command name is the 
 | Groups of 3 lines (type/value/desc) | Click | State machine |
 | Native JSON export | Carapace, CarapaceBin | `ActionImport()` |
 
-### NoSpace Detection
+### NoSuffix Detection
 
-Most bridges apply `NoSpace('/=@:.,')` by default. Some use heuristic detection:
+Most bridges apply `NoSuffix('/=@:.,')` by default. Some use heuristic detection:
 
 | Pattern | Used by |
 |---------|---------|
-| Always `NoSpace('/=@:.,')` | Bash, Zsh, Fish, Urfavecli |
+| Always `NoSuffix('/=@:.,')` | Bash, Zsh, Fish, Urfavecli |
 | Check if any value ends with `/=@:.,` (excluding last char) | Kingpin, Complete, Clap |
 | Dynamically from `CompletionText` trailing space | PowerShell |
 | Check for `=`, `/`, `,` suffix in results | Argcomplete |
@@ -102,7 +102,7 @@ The cobra bridge parses `ShellCompDirective` from the last output line (`:N` for
 | `ShellCompDirectiveFilterFileExt` | `ActionFiles(extensions...)` |
 | `ShellCompDirectiveNoFileComp` + <3 lines | Fallback to `ActionFiles()` |
 | `ShellCompDirectiveError` | Empty `ActionValues()` |
-| `ShellCompDirectiveNoSpace` | `.NoSpace()` |
+| `ShellCompDirectiveNoSpace` | `.NoSuffix()` |
 
 ## Argcomplete: Optarg Handling
 

@@ -31,7 +31,7 @@ func TestCustomPrefixFlagCompletion(t *testing.T) {
 					"&v", "verbose output",
 				).Tag("shorthand flags"),
 			).ToA().
-				NoSpace('.'))
+				NoSuffix('.'))
 	})
 }
 
@@ -41,7 +41,7 @@ func TestCustomPrefixLonghand(t *testing.T) {
 			Expect(carapace.ActionValuesDescribed(
 				"&name", "name flag",
 			).Style(style.Blue).Tag("longhand flags").
-				NoSpace('.'))
+				NoSuffix('.'))
 	})
 }
 

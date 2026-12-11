@@ -45,7 +45,7 @@ func TestPreInvoke(t *testing.T) {
 				"file1.txt",
 				"subdir2/").
 				StyleF(style.ForPath).
-				NoSpace('/').
+				NoSuffix('/').
 				Removable('/').
 				Tag("files").
 				Chdir("subdir1"))
@@ -53,7 +53,7 @@ func TestPreInvoke(t *testing.T) {
 		s.Run("sub", "").
 			Expect(carapace.ActionValues("file2.txt").
 				StyleF(style.ForPath).
-				NoSpace('/').
+				NoSuffix('/').
 				Removable('/').
 				Tag("files").
 				Chdir("subdir1/subdir2/"))
@@ -84,14 +84,14 @@ func TestPreRun(t *testing.T) {
 		s.Run("--root").
 			Expect(carapace.ActionValuesDescribed(
 				"--root", "root flag").
-				NoSpace('.').
+				NoSuffix('.').
 				Tag("longhand flags"))
 
 		s.Run("--root", "sub", "--").
 			Expect(carapace.ActionStyledValuesDescribed(
 				"--help", "help for sub", style.Default,
 				"--sub", "sub flag", style.Blue).
-				NoSpace('.').
+				NoSuffix('.').
 				Tag("longhand flags"))
 
 		s.Run("--root", "sub", "--sub", "").

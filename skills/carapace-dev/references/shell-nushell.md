@@ -317,9 +317,9 @@ Carapace encodes the nospace signal as a **trailing space** in the `value` field
 This is a clever use of nushell's JSON format — since the `value` field is the exact text inserted into the command line, a trailing space in the value becomes a trailing space after insertion. Nushell's `append_whitespace` field defaults to `true`, but carapace sets it to `false` in its completer closure so that spacing is controlled entirely through the `value` field.
 
 This approach means:
-- Values like `--flag=` (with `NoSpace('=')`) are inserted without trailing space
+- Values like `--flag=` (with `NoSuffix('=')`) are inserted without trailing space
 - Values like `checkout` (no nospace) get `"checkout "` — inserted with trailing space
-- Values like `/path/to/dir/` (with `NoSpace('/')`) are inserted without trailing space
+- Values like `/path/to/dir/` (with `NoSuffix('/')`) are inserted without trailing space
 
 ### Step 4: Build Records and Marshal JSON
 
@@ -443,10 +443,10 @@ When `meta.Nospace.Matches(val.Value)` returns `true` (the value's last characte
 
 | Pattern | Action | Nospace Effect |
 |---------|--------|---------------|
-| Directories ending in `/` | `ActionFiles().NoSpace('/')` | `"/path/to/dir/"` — no trailing space |
-| Branch refs like `origin/main` | `ActionValues(...).NoSpace('/')` | `"origin/main"` — no trailing space |
-| Comma-separated values | `ActionValues(...).NoSpace(',')` | `"first,second,"` — no trailing space |
-| Flag values like `--flag=` | `ActionValues(...).NoSpace('=')` | `"--flag="` — no trailing space |
+| Directories ending in `/` | `ActionFiles().NoSuffix('/')` | `"/path/to/dir/"` — no trailing space |
+| Branch refs like `origin/main` | `ActionValues(...).NoSuffix('/')` | `"origin/main"` — no trailing space |
+| Comma-separated values | `ActionValues(...).NoSuffix(',')` | `"first,second,"` — no trailing space |
+| Flag values like `--flag=` | `ActionValues(...).NoSuffix('=')` | `"--flag="` — no trailing space |
 | Regular completions | (default) | `"checkout "` — trailing space added |
 
 ### Interaction with shell.go

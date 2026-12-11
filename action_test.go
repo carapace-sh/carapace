@@ -69,7 +69,7 @@ func TestSkipCache(t *testing.T) {
 	}
 }
 
-func TestNoSpace(t *testing.T) {
+func TestNoSuffix(t *testing.T) {
 	a := ActionCallback(func(c Context) Action {
 		return ActionValues().Invoke(c).Merge(
 			ActionMultiParts("", func(c Context) Action {
@@ -160,7 +160,7 @@ func TestActionDirectories(t *testing.T) {
 			"pkg/", style.Of(style.Blue, style.Bold),
 			"skills/", style.Of(style.Blue, style.Bold),
 			"third_party/", style.Of(style.Blue, style.Bold),
-		).NoSpace('/').Removable('/').Tag("directories").Invoke(Context{}).UidF(uid.Map(
+		).NoSuffix('/').Removable('/').Tag("directories").Invoke(Context{}).UidF(uid.Map(
 			"example/", "file://"+wd("")+"/example/",
 			"example-nonposix/", "file://"+wd("")+"/example-nonposix/",
 			"example-multi/", "file://"+wd("")+"/example-multi/",
@@ -185,7 +185,7 @@ func TestActionDirectories(t *testing.T) {
 			"pkg/", style.Of(style.Blue, style.Bold),
 			"skills/", style.Of(style.Blue, style.Bold),
 			"third_party/", style.Of(style.Blue, style.Bold),
-		).NoSpace('/').Removable('/').Tag("directories").Invoke(Context{}).Prefix("./").UidF(uid.Map(
+		).NoSuffix('/').Removable('/').Tag("directories").Invoke(Context{}).Prefix("./").UidF(uid.Map(
 			"./example/", "file://"+wd("")+"/example/",
 			"./example-nonposix/", "file://"+wd("")+"/example-nonposix/",
 			"./example-multi/", "file://"+wd("")+"/example-multi/",
@@ -204,7 +204,7 @@ func TestActionDirectories(t *testing.T) {
 	assert.Equal(t,
 		ActionStyledValues(
 			"cmd/", style.Of(style.Blue, style.Bold),
-		).NoSpace('/').Removable('/').Tag("directories").Invoke(Context{}).Prefix("example/").UidF(uid.Map(
+		).NoSuffix('/').Removable('/').Tag("directories").Invoke(Context{}).Prefix("example/").UidF(uid.Map(
 			"example/cmd/", "file://"+wd("")+"/example/cmd/",
 		)).QueryS(fmt.Sprintf("file://directories?C_DIR=%v&C_VALUE=%v",
 			url.QueryEscape(wd("")+"/"),
@@ -216,7 +216,7 @@ func TestActionDirectories(t *testing.T) {
 	assert.Equal(t,
 		ActionStyledValues(
 			"cmd/", style.Of(style.Blue, style.Bold),
-		).NoSpace('/').Removable('/').Tag("directories").Invoke(Context{}).Prefix("example/").UidF(uid.Map(
+		).NoSuffix('/').Removable('/').Tag("directories").Invoke(Context{}).Prefix("example/").UidF(uid.Map(
 			"example/cmd/", "file://"+wd("")+"/example/cmd/",
 		)).QueryS(fmt.Sprintf("file://directories?C_DIR=%v&C_VALUE=%v",
 			url.QueryEscape(wd("")+"/"),
@@ -239,7 +239,7 @@ func TestActionFiles(t *testing.T) {
 			"pkg/", style.Of(style.Blue, style.Bold),
 			"skills/", style.Of(style.Blue, style.Bold),
 			"third_party/", style.Of(style.Blue, style.Bold),
-		).NoSpace('/').Removable('/').Tag("files").Invoke(Context{}).UidF(uid.Map(
+		).NoSuffix('/').Removable('/').Tag("files").Invoke(Context{}).UidF(uid.Map(
 			"AGENTS.md", "file://"+wd("")+"/AGENTS.md",
 			"README.md", "file://"+wd("")+"/README.md",
 			"example/", "file://"+wd("")+"/example/",
@@ -262,7 +262,7 @@ func TestActionFiles(t *testing.T) {
 			"cmd/", style.Of(style.Blue, style.Bold),
 			"main.go", style.Default,
 			"main_test.go", style.Default,
-		).NoSpace('/').Removable('/').Tag("files").Invoke(Context{}).Prefix("example/").UidF(uid.Map(
+		).NoSuffix('/').Removable('/').Tag("files").Invoke(Context{}).Prefix("example/").UidF(uid.Map(
 			"example/README.md", "file://"+wd("example")+"/README.md",
 			"example/cmd/", "file://"+wd("example")+"/cmd/",
 			"example/main.go", "file://"+wd("example")+"/main.go",
@@ -299,7 +299,7 @@ func TestActionFilesChdir(t *testing.T) {
 		ActionStyledValues(
 			"action.go", style.Default,
 			"snippet.go", style.Default,
-		).NoSpace('/').Removable('/').Tag("files").Invoke(Context{}).Prefix("elvish/").UidF(uid.Map(
+		).NoSuffix('/').Removable('/').Tag("files").Invoke(Context{}).Prefix("elvish/").UidF(uid.Map(
 			"elvish/action.go", "file://"+wd("internal/shell")+"/elvish/action.go",
 			"elvish/snippet.go", "file://"+wd("internal/shell")+"/elvish/snippet.go",
 		)).QueryS(fmt.Sprintf("file://files?C_DIR=%v&C_VALUE=%v",

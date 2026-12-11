@@ -370,7 +370,7 @@ This is xonsh's mechanism for "nospace" — whether a trailing space should be i
 
 The trailing space is added directly to the `Value` field of the JSON output, not via `RichCompletion.append_space`. This is because:
 
-1. Carapace's nospace can be per-candidate (e.g., `ActionValues("a", "b=").NoSpace()` matches `=`)
+1. Carapace's nospace can be per-candidate (e.g., `ActionValues("a", "b=").NoSuffix()` matches `=`)
 2. The space is applied **before** quoting — so `file.txt` becomes `'file.txt '` not `file.txt` with a separate space
 3. The snippet sets `append_closing_quote=False`, so xonsh won't add closing quotes after the space
 
@@ -487,7 +487,7 @@ The snippet sets `append_closing_quote=False` to prevent xonsh from adding its o
 
 The snippet does NOT use `RichCompletion.append_space=True`. This is because:
 1. `append_space` adds space **after** the closing quote, which doesn't work when carapace has already quoted the value
-2. Nospace can be per-candidate (e.g., `ActionValues("a", "b=").NoSpace()` only suppresses space for `b=`)
+2. Nospace can be per-candidate (e.g., `ActionValues("a", "b=").NoSuffix()` only suppresses space for `b=`)
 3. Baking the space into the value ensures it works consistently regardless of quoting mode
 
 ### 4. Empty Completion Results

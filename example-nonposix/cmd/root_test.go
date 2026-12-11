@@ -12,7 +12,7 @@ func TestStandalone(t *testing.T) {
 	sandbox.Package(t, "github.com/carapace-sh/carapace/example-nonposix")(func(s *sandbox.Sandbox) {
 		s.Run("--h").
 			Expect(carapace.ActionValues().
-				NoSpace('.'))
+				NoSuffix('.'))
 
 		s.Run("hel").
 			Expect(carapace.ActionValues())
@@ -24,7 +24,7 @@ func TestInterspersed(t *testing.T) {
 		s.Run("-delim-colon:d1", "-d").
 			Expect(carapace.ActionValuesDescribed(
 				"-delim-slash", "OptargDelimiter '/'",
-			).NoSpace('.').
+			).NoSuffix('.').
 				Style(style.Yellow).
 				Tag("shorthand flags"))
 
@@ -63,7 +63,7 @@ func TestRoot(t *testing.T) {
 					"-count", "CountN",
 				).Tag("longhand flags"),
 			).ToA().
-				NoSpace('.'))
+				NoSuffix('.'))
 	})
 }
 
@@ -86,7 +86,7 @@ func TestNargs(t *testing.T) {
 					"-count", "CountN",
 				).Tag("longhand flags"),
 			).ToA().
-				NoSpace('.'))
+				NoSuffix('.'))
 
 		s.Run("--nargs-any", "na1", "na2", "").
 			Expect(carapace.ActionValues("na3").
@@ -118,7 +118,7 @@ func TestNargs(t *testing.T) {
 				"--nargs-any", "Nargs",
 				"--nargs-two", "Nargs").
 				Style(style.Magenta).
-				NoSpace('.').
+				NoSuffix('.').
 				Tag("longhand flags"))
 	})
 }
@@ -210,7 +210,7 @@ func TestOverlapping(t *testing.T) {
 					).Tag("longhand flags"),
 				).ToA().
 					Style(style.Blue).
-					NoSpace('.'))
+					NoSuffix('.'))
 
 		s.Run("-ov").
 			Expect(
@@ -218,7 +218,7 @@ func TestOverlapping(t *testing.T) {
 					"-overlapping", "overlapping shorthand",
 				).Tag("longhand flags").
 					Style(style.Blue).
-					NoSpace('.'))
+					NoSuffix('.'))
 
 		s.Run("-o", "").
 			Expect(carapace.ActionValues(

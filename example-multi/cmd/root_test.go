@@ -80,7 +80,7 @@ func TestIdentify(t *testing.T) {
 					"--help", "help for identify", style.Default,
 					"--verbose", "verbose output", style.Default,
 				).Tag("longhand flags"),
-			).ToA().NoSpace('.'))
+			).ToA().NoSuffix('.'))
 
 		s.Run("identify", "--format", "").
 			Expect(carapace.ActionValues("png", "jpeg", "gif", "tiff", "bmp").
@@ -102,7 +102,7 @@ func TestConvert(t *testing.T) {
 					"--quality", "output quality", style.Blue,
 					"--help", "help for convert", style.Default,
 				).Tag("longhand flags"),
-			).ToA().NoSpace('.'))
+			).ToA().NoSuffix('.'))
 
 		s.Run("convert", "--output", "").
 			Expect(carapace.ActionValues("png", "jpeg", "gif", "tiff", "bmp").

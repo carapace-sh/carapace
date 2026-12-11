@@ -13,16 +13,16 @@ func TestMutuallyExclusive(t *testing.T) {
 			Expect(carapace.ActionValuesDescribed(
 				"--exclusive", "mutually exclusive flag",
 				"--exclusiveRepeatable", "mutually exclusive repeatable flag",
-			).NoSpace('.').
+			).NoSuffix('.').
 				Tag("longhand flags"))
 
 		s.Run("special", "--exclusive", "--e").
-			Expect(carapace.ActionValues().NoSpace('.'))
+			Expect(carapace.ActionValues().NoSuffix('.'))
 
 		s.Run("special", "--exclusiveRepeatable", "--e").
 			Expect(carapace.ActionValuesDescribed(
 				"--exclusiveRepeatable", "mutually exclusive repeatable flag",
-			).NoSpace('.').
+			).NoSuffix('.').
 				Tag("longhand flags"))
 
 	})

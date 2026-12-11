@@ -67,6 +67,7 @@ func (s *Sandbox) ClearCache() {
 //		"dir1/file2.md", "content of file2.md",
 //	)
 func (s *Sandbox) Files(args ...string) {
+	s.t.Helper()
 	if len(args)%2 != 0 {
 		s.t.Errorf("invalid amount of arguments: %v", len(args))
 	}
@@ -156,6 +157,7 @@ type run struct {
 
 // TODO rename
 func (r run) invoke(a carapace.Action, strict bool) string {
+	r.t.Helper()
 	meta, rawValues := common.FromInvokedAction(a.Invoke(r.context))
 	rawValues = rawValues.FilterPrefix(r.context.Value)
 	if !strict {
@@ -178,22 +180,28 @@ func (r run) invoke(a carapace.Action, strict bool) string {
 
 // Expect validates output of Run with given Action.
 func (r run) Expect(expected carapace.Action) {
+	r.t.Helper()
 	r.t.Run(r.id, func(t *testing.T) {
+		t.Helper()
 		// t.Parallel() TODO prevent concurrent map write for this (storage.go)
-		assert.Equal(r.t, r.invoke(expected, false), r.invoke(r.actual, false))
+		assert.Equal(t, r.invoke(expected, false), r.invoke(r.actual, false))
 	})
 }
 
 // ExpectStrict validates output of Run with given Action including Uids.
 func (r run) ExpectStrict(expected carapace.Action) {
+	r.t.Helper()
 	r.t.Run(r.id, func(t *testing.T) {
+		t.Helper()
 		// t.Parallel() TODO prevent concurrent map write for this (storage.go)
-		assert.Equal(r.t, r.invoke(expected, true), r.invoke(r.actual, true))
+		assert.Equal(t, r.invoke(expected, true), r.invoke(r.actual, true))
 	})
 }
 
 func (r run) ExpectNot(unexpected carapace.Action) {
+	r.t.Helper()
 	r.t.Run(r.id, func(t *testing.T) {
+		t.Helper()
 		// t.Parallel() TODO prevent concurrent map write for this (storage.go)
 		if r.invoke(unexpected, false) == r.invoke(r.actual, false) {
 			t.Fatal("output should differ") // TODO yuck - print the action?

@@ -3,8 +3,6 @@ package assert
 import (
 	"encoding/json"
 	"fmt"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -14,6 +12,7 @@ import (
 )
 
 func compare(t *testing.T, expected, actual any, equal bool) {
+	t.Helper()
 	var sExpected, sActual string
 	var ok bool
 	if sExpected, ok = expected.(string); !ok {
@@ -31,17 +30,18 @@ func compare(t *testing.T, expected, actual any, equal bool) {
 		sActual = string(m)
 	}
 
-	if sExpected != sActual == equal {
-		_, file, line, _ := runtime.Caller(2)
-		t.Errorf("%v:%v:\n%v", filepath.Base(file), line, diff(sExpected, sActual))
+	if (sExpected != sActual) == equal {
+		t.Errorf("\n%v", diff(sExpected, sActual))
 	}
 }
 
 func Equal(t *testing.T, expected, actual any) {
+	t.Helper()
 	compare(t, expected, actual, true)
 }
 
 func NotEqual(t *testing.T, expected, actual any) {
+	t.Helper()
 	compare(t, expected, actual, false)
 }
 

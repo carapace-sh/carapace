@@ -30,7 +30,7 @@ func TestAction(t *testing.T) {
 			Expect(carapace.ActionValues(
 				"one",
 				"two",
-			).NoSpace().
+			).NoSuffix().
 				Usage("ActionCobra()"))
 
 		s.Run("action", "--commands", "s").
@@ -38,7 +38,7 @@ func TestAction(t *testing.T) {
 				"special", "",
 				"subcommand", "subcommand example",
 			).Suffix(" ").
-				NoSpace().
+				NoSuffix().
 				Tag("other commands").
 				Usage("ActionCommands()"))
 
@@ -55,11 +55,11 @@ func TestAction(t *testing.T) {
 			).ToA().
 				Prefix("subcommand ").
 				Suffix(" ").
-				NoSpace().
+				NoSuffix().
 				Usage("ActionCommands()"))
 
 		s.Run("action", "--commands", "subcommand unknown ").
-			Expect(carapace.ActionMessage(`unknown subcommand "unknown" for "subcommand"`).NoSpace().
+			Expect(carapace.ActionMessage(`unknown subcommand "unknown" for "subcommand"`).NoSuffix().
 				Usage("ActionCommands()"))
 
 		s.Run("action", "--commands", "subcommand hidden ").
@@ -67,7 +67,7 @@ func TestAction(t *testing.T) {
 				"visible", "visible subcommand of a hidden command",
 			).Prefix("subcommand hidden ").
 				Suffix(" ").
-				NoSpace().
+				NoSuffix().
 				Tag("commands").
 				Usage("ActionCommands()"))
 
@@ -79,7 +79,7 @@ func TestAction(t *testing.T) {
 			Expect(carapace.ActionValues("dirA/", "dirB/").
 				Tag("directories").
 				StyleF(style.ForPath).
-				NoSpace('/').
+				NoSuffix('/').
 				Removable('/').
 				Usage("ActionDirectories()"))
 
@@ -88,7 +88,7 @@ func TestAction(t *testing.T) {
 				Prefix("dirB/").
 				Tag("directories").
 				StyleF(style.ForPath).
-				NoSpace('/').
+				NoSuffix('/').
 				Removable('/').
 				Usage("ActionDirectories()"))
 
@@ -100,7 +100,7 @@ func TestAction(t *testing.T) {
 			Expect(carapace.ActionValues("dirA/", "dirB/", "file5.go").
 				Tag("files").
 				StyleF(style.ForPath).
-				NoSpace('/').
+				NoSuffix('/').
 				Removable('/').
 				Usage("ActionFiles()"))
 
@@ -108,7 +108,7 @@ func TestAction(t *testing.T) {
 			Expect(carapace.ActionValues("dirA/", "dirB/").
 				Tag("files").
 				StyleF(style.ForPath).
-				NoSpace('/').
+				NoSuffix('/').
 				Removable('/').
 				Usage("ActionFiles(\".md\", \"go.mod\", \"go.sum\")"))
 
@@ -117,7 +117,7 @@ func TestAction(t *testing.T) {
 				Tag("files").
 				Prefix("dirB/").
 				StyleF(style.ForPath).
-				NoSpace('/').
+				NoSuffix('/').
 				Removable('/').
 				Usage("ActionFiles(\".md\", \"go.mod\", \"go.sum\")"))
 
@@ -145,27 +145,27 @@ func TestAction(t *testing.T) {
 		s.Run("action", "--multiparts", "").
 			Expect(carapace.ActionValues("userA", "userB").
 				Suffix(":").
-				NoSpace(':').
+				NoSuffix(':').
 				Removable(':').
 				Usage("ActionMultiParts()"))
 
 		s.Run("action", "--multiparts", "userA:").
 			Expect(carapace.ActionValues("groupA", "groupB").
 				Prefix("userA:").
-				NoSpace(':').
+				NoSuffix(':').
 				Usage("ActionMultiParts()"))
 
 		s.Run("action", "--multiparts-nested", "").
 			Expect(carapace.ActionValues("DIRECTORY", "FILE", "VALUE").
 				Suffix("=").
-				NoSpace(',', '=').
+				NoSuffix(',', '=').
 				Removable(',').
 				Usage("ActionMultiParts(...ActionMultiParts...)"))
 
 		s.Run("action", "--multiparts-nested", "VALUE=").
 			Expect(carapace.ActionValues("one", "two", "three").
 				Prefix("VALUE=").
-				NoSpace().
+				NoSuffix().
 				Removable(',').
 				Usage("ActionMultiParts(...ActionMultiParts...)"))
 
@@ -173,7 +173,7 @@ func TestAction(t *testing.T) {
 			Expect(carapace.ActionValues("DIRECTORY", "FILE").
 				Prefix("VALUE=two,").
 				Suffix("=").
-				NoSpace(',', '=').
+				NoSuffix(',', '=').
 				Removable(',').
 				Usage("ActionMultiParts(...ActionMultiParts...)"))
 
@@ -182,7 +182,7 @@ func TestAction(t *testing.T) {
 				Tag("directories").
 				StyleF(style.ForPath).
 				Prefix("VALUE=two,DIRECTORY=").
-				NoSpace().
+				NoSuffix().
 				Removable(',', '/').
 				Usage("ActionMultiParts(...ActionMultiParts...)"))
 
@@ -235,7 +235,7 @@ func TestDash(t *testing.T) {
 					"--help", "help for embedded", style.Default,
 				).Tag("longhand flags"),
 			).ToA().
-				NoSpace('.').
+				NoSuffix('.').
 				Usage("action [pos1] [pos2] [--] [dashAny]..."))
 
 		s.Run("action", "--", "--").
@@ -244,7 +244,7 @@ func TestDash(t *testing.T) {
 				"--embedded-optarg", "embedded optarg flag", style.Yellow,
 				"--embedded-string", "embedded string flag", style.Blue,
 				"--help", "help for embedded", style.Default).
-				NoSpace('.').
+				NoSuffix('.').
 				Usage("action [pos1] [pos2] [--] [dashAny]...").
 				Tag("longhand flags"))
 
@@ -321,7 +321,7 @@ func TestAttached(t *testing.T) {
 		s.Run("action", "--multiparts-nested=VALUE=").
 			Expect(carapace.ActionValues("one", "two", "three").
 				Prefix("--multiparts-nested=VALUE=").
-				NoSpace().
+				NoSuffix().
 				Removable(',').
 				Usage("ActionMultiParts(...ActionMultiParts...)"))
 
@@ -330,7 +330,7 @@ func TestAttached(t *testing.T) {
 				Tag("directories").
 				StyleF(style.ForPath).
 				Prefix("--multiparts-nested=VALUE=two,DIRECTORY=").
-				NoSpace().
+				NoSuffix().
 				Removable(',', '/').
 				Usage("ActionMultiParts(...ActionMultiParts...)"))
 	})
@@ -341,26 +341,26 @@ func TestActionMultipartsN(t *testing.T) {
 		s.Run("action", "--multipartsn", "").
 			Expect(carapace.ActionValues("one", "two").
 				Suffix("=").
-				NoSpace('=').
+				NoSuffix('=').
 				Usage("ActionMultiPartsN()"))
 
 		s.Run("action", "--multipartsn", "o").
 			Expect(carapace.ActionValues("one").
 				Suffix("=").
-				NoSpace('=').
+				NoSuffix('=').
 				Usage("ActionMultiPartsN()"))
 
 		s.Run("action", "--multipartsn", "one=").
 			Expect(carapace.ActionValues("three", "four").
 				Prefix("one=").
 				Suffix("=").
-				NoSpace('=').
+				NoSuffix('=').
 				Usage("ActionMultiPartsN()"))
 
 		s.Run("action", "--multipartsn", "one=three=").
 			Expect(carapace.ActionValues("five", "six").
 				Prefix("one=three=").
-				NoSpace('=').
+				NoSuffix('=').
 				Usage("ActionMultiPartsN()"))
 	})
 }
@@ -390,7 +390,7 @@ func TestSymlink(t *testing.T) {
 			Expect(carapace.ActionValues("dirA/", "dirB/", "symA/").
 				Tag("directories").
 				StyleF(style.ForPath).
-				NoSpace('/').
+				NoSuffix('/').
 				Removable('/').
 				Usage("ActionDirectories()"))
 
@@ -399,7 +399,7 @@ func TestSymlink(t *testing.T) {
 				Prefix("symA/").
 				Tag("files").
 				StyleF(style.ForPath).
-				NoSpace('/').
+				NoSuffix('/').
 				Removable('/').
 				Usage("ActionFiles()"))
 
@@ -407,7 +407,7 @@ func TestSymlink(t *testing.T) {
 			Expect(carapace.ActionValues("symA/", "symB").
 				Tag("files").
 				StyleF(style.ForPath).
-				NoSpace('/').
+				NoSuffix('/').
 				Removable('/').
 				Usage("ActionFiles()"))
 	})

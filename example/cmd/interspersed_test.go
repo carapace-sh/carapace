@@ -15,7 +15,7 @@ func TestInterspersed(t *testing.T) {
 				"--string", "string flag",
 			).
 				StyleR(&style.Carapace.FlagArg).
-				NoSpace('.').
+				NoSuffix('.').
 				Tag("longhand flags"))
 
 		s.Run("interspersed", "--bool", "--s").
@@ -23,7 +23,7 @@ func TestInterspersed(t *testing.T) {
 				"--string", "string flag",
 			).
 				StyleR(&style.Carapace.FlagArg).
-				NoSpace('.').
+				NoSuffix('.').
 				Tag("longhand flags"))
 
 		s.Run("interspersed", "--bool", "").

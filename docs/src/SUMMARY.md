@@ -24,7 +24,7 @@
     - [MultiParts](./carapace/action/multiParts.md)
     - [MultiPartsP](./carapace/action/multiPartsP.md)
     - [NoPrefix](./carapace/action/noPrefix.md)
-    - [NoSpace](./carapace/action/noSpace.md)
+    - [NoSuffix](./carapace/action/noSuffix.md)
     - [Prefix](./carapace/action/prefix.md)
     - [Quote](./carapace/action/quote.md)
     - [Removable](./carapace/action/removable.md)

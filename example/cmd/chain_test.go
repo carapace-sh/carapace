@@ -16,7 +16,7 @@ func TestShorthandChain(t *testing.T) {
 				"o", style.Yellow,
 				"v", style.Blue,
 			).Prefix("-b").
-				NoSpace('c', 'o').
+				NoSuffix('c', 'o').
 				Tag("shorthand flags"))
 
 		s.Run("chain", "-bc").
@@ -25,7 +25,7 @@ func TestShorthandChain(t *testing.T) {
 				"o", style.Yellow,
 				"v", style.Blue,
 			).Prefix("-bc").
-				NoSpace('c', 'o').
+				NoSuffix('c', 'o').
 				Tag("shorthand flags"))
 
 		s.Run("chain", "-bcc").
@@ -34,7 +34,7 @@ func TestShorthandChain(t *testing.T) {
 				"o", style.Yellow,
 				"v", style.Blue,
 			).Prefix("-bcc").
-				NoSpace('c', 'o').
+				NoSuffix('c', 'o').
 				Tag("shorthand flags"))
 
 		s.Run("chain", "-bcco").
@@ -42,7 +42,7 @@ func TestShorthandChain(t *testing.T) {
 				"c", style.Default,
 				"v", style.Blue,
 			).Prefix("-bcco").
-				NoSpace('c').
+				NoSuffix('c').
 				Tag("shorthand flags"))
 
 		s.Run("chain", "-bcco", "").
@@ -74,7 +74,7 @@ func TestShorthandChain(t *testing.T) {
 				"c", style.Default,
 				"o", style.Yellow,
 			).Prefix("-c").
-				NoSpace('c', 'o').
+				NoSuffix('c', 'o').
 				Tag("shorthand flags"))
 	})
 }

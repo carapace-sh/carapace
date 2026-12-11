@@ -234,7 +234,7 @@ carapace.ActionValues("a", "b", "c").
     Filter("b").
     StyleF(style.ForKeyword).
     Tag("keywords").
-    NoSpace().
+    NoSuffix().
     Usage("some flag")
 ```
 
@@ -286,7 +286,7 @@ sandbox.Command(t, func() *cobra.Command {
 
 ### Assert Package
 
-`assert.Equal(t, expected, actual)` serializes both to JSON and shows a myers diff on mismatch. Expected actions in tests must include all modifiers (Style, NoSpace, Tag, Chdir, Usage) for exact matching.
+`assert.Equal(t, expected, actual)` serializes both to JSON and shows a myers diff on mismatch. Expected actions in tests must include all modifiers (Style, NoSuffix, Tag, Chdir, Usage) for exact matching.
 
 ### Validation
 

@@ -134,7 +134,7 @@ func (a Action) Invoke(c Context) InvokedAction {
 // List wraps the Action in an ActionMultiParts with given divider.
 func (a Action) List(divider string) Action {
 	return ActionMultiParts(divider, func(c Context) Action {
-		return a.Invoke(c).ToA().NoSpace()
+		return a.Invoke(c).ToA().NoSuffix()
 	})
 }
 
@@ -229,8 +229,11 @@ func (a Action) MultiPartsP(delimiter string, pattern string, f func(placeholder
 	})
 }
 
-// NoSpace disables space suffix for given characters (or all if none are given).
-func (a Action) NoSpace(suffixes ...rune) Action {
+// NoSuffix disables the space suffix appended by the shell for values
+// ending in given characters (or all if none are given).
+//
+//	carapace.ActionValues("one,", "two/", "three").NoSuffix(',', '/')
+func (a Action) NoSuffix(suffixes ...rune) Action {
 	return ActionCallback(func(c Context) Action {
 		if len(suffixes) == 0 {
 			a.meta.Nospace.Add('*')
@@ -240,12 +243,20 @@ func (a Action) NoSpace(suffixes ...rune) Action {
 	})
 }
 
+// NoSpace disables the space suffix appended by the shell for values
+// ending in given characters (or all if none are given).
+//
+// Deprecated: use [Action.NoSuffix] instead.
+func (a Action) NoSpace(suffixes ...rune) Action {
+	return a.NoSuffix(suffixes...)
+}
+
 // Removable marks the trailing character of matching values as structural,
 // i.e. part of the value's syntax rather than its content (e.g. the `/` of a
 // directory or the `=` of an optarg), so shells with native support may insert
 // and remove it through their own mechanism instead of baking it into the
 // value. Values of shells without support keep the current behavior. Implies
-// NoSpace for the given characters.
+// NoSuffix for the given characters.
 //
 // Only single structural characters are accepted: there is no wildcard
 // semantics here, as a value's structural suffix is specific to the value
@@ -392,7 +403,7 @@ func (a Action) split(pipelines bool, formats ...shlex.Format) Action {
 				}
 			}
 		}
-		return invoked.Prefix(prefix).ToA().NoSpace()
+		return invoked.Prefix(prefix).ToA().NoSuffix()
 	})
 }
 
@@ -533,7 +544,7 @@ func (a Action) Unique() Action {
 // UniqueList wraps the Action in an ActionMultiParts with given divider.
 func (a Action) UniqueList(divider string) Action {
 	return ActionMultiParts(divider, func(c Context) Action {
-		return a.FilterParts().NoSpace()
+		return a.FilterParts().NoSuffix()
 	})
 }
 
@@ -543,7 +554,7 @@ func (a Action) UniqueListF(divider string, f func(s string) string) Action {
 		for i := range c.Parts {
 			c.Parts[i] = f(c.Parts[i])
 		}
-		return a.Filter(c.Parts...).NoSpace()
+		return a.Filter(c.Parts...).NoSuffix()
 	})
 }
 

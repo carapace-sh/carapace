@@ -161,7 +161,7 @@ func actionFlags(cmd *cobra.Command) Action {
 
 		if isShorthandSeries {
 			if len(nospace) > 0 {
-				return batch.ToA().Prefix(c.Value).NoSpace(nospace...)
+				return batch.ToA().Prefix(c.Value).NoSuffix(nospace...)
 			}
 			return batch.ToA().Prefix(c.Value)
 		}

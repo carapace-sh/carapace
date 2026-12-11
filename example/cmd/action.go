@@ -120,11 +120,11 @@ func init() {
 				case 1:
 					switch c.Parts[0] {
 					case "FILE":
-						return carapace.ActionFiles("").NoSpace()
+						return carapace.ActionFiles("").NoSuffix()
 					case "DIRECTORY":
-						return carapace.ActionDirectories().NoSpace()
+						return carapace.ActionDirectories().NoSuffix()
 					case "VALUE":
-						return carapace.ActionValues("one", "two", "three").NoSpace()
+						return carapace.ActionValues("one", "two", "three").NoSuffix()
 					default:
 						return carapace.ActionValues()
 

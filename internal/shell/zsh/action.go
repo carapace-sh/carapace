@@ -70,11 +70,11 @@ type state int
 const (
 	DEFAULT_STATE state = iota
 	// Word starts with `"`.
-	// Values end with `"` together with the space suffix, NoSpace values keep the quote open.
+	// Values end with `"` together with the space suffix, NoSuffix values keep the quote open.
 	// Weirdly regardless whether there are additional quotes within the word.
 	QUOTING_ESCAPING_STATE
 	// Word starts with `'`.
-	// Values end with `'` together with the space suffix, NoSpace values keep the quote open.
+	// Values end with `'` together with the space suffix, NoSuffix values keep the quote open.
 	// Weirdly regardless whether there are additional quotes within the word.
 	QUOTING_STATE
 	// Word starts and ends with `"`.

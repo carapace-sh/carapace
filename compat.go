@@ -102,7 +102,7 @@ func (d compDirective) ToA(values ...string) Action {
 	}
 
 	if d.matches(cobra.ShellCompDirectiveNoSpace) {
-		action = action.NoSpace()
+		action = action.NoSuffix()
 	}
 
 	return action

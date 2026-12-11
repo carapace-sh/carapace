@@ -47,7 +47,7 @@ func TestActionFlags(t *testing.T) {
 			"b", "",
 			"h", "help for actionFlags",
 		).Tag("shorthand flags").
-			NoSpace('b', 'h').
+			NoSuffix('b', 'h').
 			Invoke(Context{}).
 			Prefix("-a").
 			UidF(uid.Map(

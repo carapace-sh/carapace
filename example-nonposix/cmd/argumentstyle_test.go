@@ -15,7 +15,7 @@ func TestAcceptNext(t *testing.T) {
 
 		s.Run("argumentstyle", "--accept-next=").
 			Expect(carapace.ActionValues().
-				NoSpace('.'))
+				NoSuffix('.'))
 
 		s.Run("argumentstyle", "-1=").
 			Expect(carapace.ActionValues())

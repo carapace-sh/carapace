@@ -112,9 +112,9 @@ All return `Action` (chainable). Most wrap in `ActionCallback` for lazy evaluati
 | `Suffix` | `(suffix string)` | Add suffix to inserted values (not display) |
 | `Quote` | `()` | Quote values as double-quoted string literals (not display) |
 | `Escape` | `()` | Escape values for embedding in a double-quoted string literal (not display) |
-| `NoSpace` | `(suffixes ...rune)` | Disable trailing space for chars (`'*'` = all) |
+| `NoSuffix` | `(suffixes ...rune)` | Disable trailing space for chars (`'*'` = all); `NoSpace` is a deprecated alias |
 | `NoPrefix` | `(prefixes ...rune)` | Disable common prefix insertion for given prefixes (`'*'` = all) |
-| `Removable` | `(suffixes ...rune)` | Mark trailing char as structural (implies NoSpace); shells with native support insert and remove it via their own mechanism (zsh `-S/-r`); single structural characters only, `*` and control characters are ignored |
+| `Removable` | `(suffixes ...rune)` | Mark trailing char as structural (implies NoSuffix); shells with native support insert and remove it via their own mechanism (zsh `-S/-r`); single structural characters only, `*` and control characters are ignored |
 
 ### Multi-Part & Splitting
 

@@ -35,7 +35,7 @@ func TestFlagOptarg(t *testing.T) {
 						}
 					}),
 			).ToA().
-				NoSpace('a', 'h', 'p'))
+				NoSuffix('a', 'h', 'p'))
 
 		// default OptargDelimiter '=': values are completed delimited
 		s.Run("flag", "optarg", "-d=").

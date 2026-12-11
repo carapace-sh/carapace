@@ -297,7 +297,7 @@ func ActionMultiPartsN(sep string, n int, callback func(c Context) Action) Actio
 		if runes := []rune(sep); len(runes) > 0 {
 			nospace = runes[len(runes)-1]
 		}
-		return callback(c).Invoke(c).Prefix(prefix).ToA().NoSpace(nospace)
+		return callback(c).Invoke(c).Prefix(prefix).ToA().NoSuffix(nospace)
 	})
 }
 
@@ -331,7 +331,7 @@ func ActionStyleConfig() Action {
 			})
 		case 1:
 			return ActionMultiParts(",", func(c Context) Action {
-				return ActionStyles(c.Parts...).Invoke(c).Filter(c.Parts...).ToA().NoSpace()
+				return ActionStyles(c.Parts...).Invoke(c).Filter(c.Parts...).ToA().NoSuffix()
 			})
 		default:
 			return ActionValues()
@@ -453,7 +453,7 @@ func ActionStyles(styles ...string) Action {
 			style.Inverse, _s(style.Inverse),
 		))
 
-		return batch.ToA().NoSpace('r')
+		return batch.ToA().NoSuffix('r')
 	}).Tag("styles")
 }
 

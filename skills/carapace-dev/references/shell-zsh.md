@@ -188,22 +188,24 @@ The `data` section uses nested delimiters:
 
 | Delimiter | Character | Purpose |
 |-----------|-----------|---------|
-| `\002` (STX) | Between tag groups | Each block = one tag group |
-| `\003` (ETX) | Within a tag group | Separates tag, displays, values |
+| `\002` (STX) | Between tag groups | Each block = one tag group per structural suffix |
+| `\003` (ETX) | Within a tag group | Separates tag, suffix, displays, values |
 | `\n` | Within displays/values | Separates individual candidates |
 | `\004` (EOT) | Terminator for array parsing | Ensures `read -A` gets all elements |
 
 For each tag group:
-- `tag` — the group name (e.g., "flags", "longhand flags", "shorthand flags")
+- `tag` — the group name (e.g., "flags", "longhand flags", "shorthand flags"); may span several blocks (one per suffix)
+- `suffix` — removable structural suffix of this block (empty for the default group)
 - `displays` — newline-separated `display:description` strings
-- `values` — newline-separated insertion values (with quoting and nospace suffix)
+- `values` — newline-separated insertion values (with quoting and nospace suffix; the structural suffix is stripped and re-inserted by zsh)
 
 **`_describe` flags**:
-- `-t "${tag}"` — sets the tag for this group (shown as group header in completion display)
+- `-t "${tag}"` — sets the tag for this group (shown as group header in completion display); a tag may span multiple blocks (one per structural suffix), and zsh merges compadd groups by name, so the title renders once even though every block passes the name
 - `-Q` — don't quote metacharacters (carapace handles its own quoting)
-- `-S ''` — empty suffix (no trailing space; carapace controls nospace per-candidate via the value's space suffix)
+- `-S ''` — empty suffix for the default group (no trailing space; carapace controls nospace per-candidate via the value's space suffix)
+- `-S "${suffix}" -r ' '` — for blocks with a structural suffix: zsh inserts the suffix (e.g. `/` of a directory or `=` of an optarg) and removes it again when the user continues with a space, matching zsh's native directory/optarg behavior
 
-**`[[ ${#valuesArr[@]} -gt 1 ]]`** — only call `_describe` if there's more than one candidate. With a single candidate, `_describe -Q -S ''` may not insert correctly (zsh treats single matches differently in menu completion).
+**candidate count quirk** — `read -A valuesArr` on a herestring always yields a phantom trailing empty element (the Go payload joins values without a trailing newline, but `<<<` appends one), so `${#valuesArr[@]}` counts one more than the real candidates. zsh discards empty candidates, so this is invisible in listings; every block is passed to `_describe` unconditionally, including single-candidate ones (single suffix groups insert correctly, e.g. `only/` through `-S '/'`).
 
 
 ## Value Formatting: `ActionRawValues()`
@@ -213,13 +215,13 @@ For each tag group:
 ### Output Format
 
 ```
-zstyle_string\001message_string\001tag1\003display1\ndisplay2\n\003value1\nvalue2\n\002tag2\003display3\003value3\002
+zstyle_string\001message_string\001tag1\003suffix\003display1\ndisplay2\n\003value1\nvalue2\n\002tag2\003suffix\003display3\003value3\002
 ```
 
 Three sections delimited by `\001` (SOH):
 1. **zstyle** — color pattern string for `zstyle list-colors`
 2. **message** — text for `_message -r` (empty if none)
-3. **data** — tag groups delimited by `\002` (STX), each containing tag/displays/values delimited by `\003` (ETX)
+3. **data** — tag groups delimited by `\002` (STX), each containing tag/suffix/displays/values delimited by `\003` (ETX)
 
 ### Step 1: Determine Quoting State
 
@@ -343,7 +345,9 @@ For each tag group, two arrays are built:
 - **`displays`** — formatted as `display:description` (colon-separated, with colons escaped via `describeReplacer`). If there's no description, just `display`.
 - **`vals`** — the insertion values with quoting applied and a space suffix added for nospace.
 
-The display and value arrays are then joined into a `\003`-delimited block: `tag\003displays\n...\003vals\n...`.
+The display and value arrays are then joined into a `\003`-delimited block: `tag\003suffix\003displays\n...\003vals\n...`.
+
+Before rendering, values of a tag are partitioned by `groupByRemovableSuffix(values, meta, state)`: in `DEFAULT_STATE`, values whose last character is declared structural through `Meta.Removable` get their own block (grouped by suffix character, sorted for deterministic output) and the suffix is stripped from the value. zsh re-inserts it through `_describe -S <suffix>` and removes it again on space (`-r ' '`), reproducing native directory/optarg behavior. In quoted states no grouping happens (the value gains a closing quote, so a re-inserted structural suffix would land outside it), and values without a declared structural suffix always stay in the empty-suffix block, rendered byte-for-byte as before.
 
 ### Step 4: Nospace Handling
 
@@ -357,9 +361,20 @@ if !meta.Nospace.Matches(val.Value) {
 }
 ```
 
-Zsh is one of three carapace shells with **per-candidate nospace support** (alongside elvish and nushell). The `SuffixMatcher` checks if a value's last character matches a nospace suffix. If it matches (or `*` is in the set), no trailing space is added. Otherwise, a space is appended.
+Zsh is one of three carapace shells with **per-candidate nospace support** (alongside elvish and nushell). The `SuffixMatcher` checks if a value's last character matches a nospace suffix. If it matches (or `*` is in the set), no trailing space is added. Otherwise, a space is appended. Values in a removable-suffix group never get a trailing space either; zsh inserts the suffix itself.
 
 The `FULL_QUOTING_*` states are excluded from space addition because zsh places the space inside the closing quote, which is incorrect. This is a known workaround — when the word is fully quoted, `_describe -S ''` ensures no trailing space, but if nospace matches, the value still doesn't get a space (which is correct).
+
+### Removable Suffix Handling
+
+`Meta.Removable` is never inferred: it is declared explicitly through `Action.Removable(suffixes...)`. The core declares it in `ActionDirectories` and `ActionFiles` (their `/`-terminated values are the flagship case); everything else — `MultiParts`, `MultiPartsP`, `List`, flag group completion — carries nothing until an app opts in. In the unquoted state, values matching a declared suffix are grouped per trailing character into separate `_describe` calls with `-S <suffix> -r ' '`, so typing a space after `src/` removes the slash like zsh's native `_files` does. Shells without an equivalent mechanism ignore the field and keep the internally handled behavior.
+
+Verified behavior of the `-S/-r` delegation (zsh 5.9.2, driven through a headless zsh):
+
+- `-r ' '` removes the inserted suffix when the user types a space, and the typed character is inserted normally (`sub\ dir/` + space → `sub\ dir `, escaping intact).
+- The remover set deliberately omits TAB and `\-`: TAB must keep the suffix so consecutive completion can continue inside a MultiParts value (`src/` + TAB completes the next segment). This is why `-q` cannot be used: per `zshcompwid(1)` it is equivalent to `-r "<suffix> \t\n\-"` and strips the suffix on TAB.
+- Typing the suffix character itself does not double it (zsh removes and re-inserts the same character; observed at PTY level, though the man page documents the same-character rule only for `-q`).
+- Quoted states emit no `-S` groups, so `-r` never applies to quoted completions; the suffix stays baked into the value there and space behavior is unchanged from before.
 
 
 ### Step 5: Tilde and Named Directory Handling

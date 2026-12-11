@@ -80,6 +80,7 @@ func TestAction(t *testing.T) {
 				Tag("directories").
 				StyleF(style.ForPath).
 				NoSpace('/').
+				Removable('/').
 				Usage("ActionDirectories()"))
 
 		s.Run("action", "--directories", "dirB/").
@@ -88,6 +89,7 @@ func TestAction(t *testing.T) {
 				Tag("directories").
 				StyleF(style.ForPath).
 				NoSpace('/').
+				Removable('/').
 				Usage("ActionDirectories()"))
 
 		s.Run("action", "--execcommand", "").
@@ -99,6 +101,7 @@ func TestAction(t *testing.T) {
 				Tag("files").
 				StyleF(style.ForPath).
 				NoSpace('/').
+				Removable('/').
 				Usage("ActionFiles()"))
 
 		s.Run("action", "--files-filtered", "").
@@ -106,6 +109,7 @@ func TestAction(t *testing.T) {
 				Tag("files").
 				StyleF(style.ForPath).
 				NoSpace('/').
+				Removable('/').
 				Usage("ActionFiles(\".md\", \"go.mod\", \"go.sum\")"))
 
 		s.Run("action", "--files-filtered", "dirB/").
@@ -114,6 +118,7 @@ func TestAction(t *testing.T) {
 				Prefix("dirB/").
 				StyleF(style.ForPath).
 				NoSpace('/').
+				Removable('/').
 				Usage("ActionFiles(\".md\", \"go.mod\", \"go.sum\")"))
 
 		s.Run("action", "--import", "").
@@ -174,6 +179,7 @@ func TestAction(t *testing.T) {
 				StyleF(style.ForPath).
 				Prefix("VALUE=two,DIRECTORY=").
 				NoSpace().
+				Removable('/').
 				Usage("ActionMultiParts(...ActionMultiParts...)"))
 
 		s.Run("action", "--styled-values", "s").
@@ -320,6 +326,7 @@ func TestAttached(t *testing.T) {
 				StyleF(style.ForPath).
 				Prefix("--multiparts-nested=VALUE=two,DIRECTORY=").
 				NoSpace().
+				Removable('/').
 				Usage("ActionMultiParts(...ActionMultiParts...)"))
 	})
 }
@@ -379,6 +386,7 @@ func TestSymlink(t *testing.T) {
 				Tag("directories").
 				StyleF(style.ForPath).
 				NoSpace('/').
+				Removable('/').
 				Usage("ActionDirectories()"))
 
 		s.Run("action", "--files", "symA/").
@@ -387,6 +395,7 @@ func TestSymlink(t *testing.T) {
 				Tag("files").
 				StyleF(style.ForPath).
 				NoSpace('/').
+				Removable('/').
 				Usage("ActionFiles()"))
 
 		s.Run("action", "--files", "s").
@@ -394,6 +403,7 @@ func TestSymlink(t *testing.T) {
 				Tag("files").
 				StyleF(style.ForPath).
 				NoSpace('/').
+				Removable('/').
 				Usage("ActionFiles()"))
 	})
 }

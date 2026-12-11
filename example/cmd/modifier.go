@@ -40,6 +40,7 @@ func init() {
 	modifierCmd.Flags().String("noprefix", "", "NoPrefix()")
 	modifierCmd.Flags().String("prefix", "", "Prefix()")
 	modifierCmd.Flags().String("quote", "", "Quote()")
+	modifierCmd.Flags().String("removable", "", "Removable()")
 	modifierCmd.Flags().String("retain", "", "Retain()")
 	modifierCmd.Flags().String("shift", "", "Shift()")
 	modifierCmd.Flags().String("split", "", "Split()")
@@ -132,6 +133,11 @@ func init() {
 			"two/",
 			"three",
 		).NoSpace(',', '/'),
+		"removable": carapace.ActionValuesDescribed(
+			"user@", "the trailing `@` is removable",
+			"admin@", "the trailing `@` is removable",
+			"localhost", "no structural suffix",
+		).Removable('@'),
 		"noprefix": carapace.ActionValues(
 			"--",
 			"---",

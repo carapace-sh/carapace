@@ -46,6 +46,7 @@ func TestPreInvoke(t *testing.T) {
 				"subdir2/").
 				StyleF(style.ForPath).
 				NoSpace('/').
+				Removable('/').
 				Tag("files").
 				Chdir("subdir1"))
 
@@ -53,6 +54,7 @@ func TestPreInvoke(t *testing.T) {
 			Expect(carapace.ActionValues("file2.txt").
 				StyleF(style.ForPath).
 				NoSpace('/').
+				Removable('/').
 				Tag("files").
 				Chdir("subdir1/subdir2/"))
 	})

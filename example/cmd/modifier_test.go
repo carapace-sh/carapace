@@ -96,6 +96,7 @@ func TestChdir(t *testing.T) {
 					return style.ForPath("subdir/file1.txt", sc)
 				}).
 				NoSpace('/').
+				Removable('/').
 				Tag("files"))
 	})
 }
@@ -117,6 +118,7 @@ func TestChdirF(t *testing.T) {
 				"file1.txt",
 			).StyleF(style.ForPath).
 				NoSpace('/').
+				Removable('/').
 				Tag("files").
 				Usage("ChdirF()"))
 
@@ -126,6 +128,7 @@ func TestChdirF(t *testing.T) {
 				"file3.txt",
 			).StyleF(style.ForPath).
 				NoSpace('/').
+				Removable('/').
 				Tag("files").
 				Usage("ChdirF()"))
 	})
@@ -171,6 +174,26 @@ func TestNoPrefix(t *testing.T) {
 	})
 }
 
+func TestRemovable(t *testing.T) {
+	sandbox.Package(t, "github.com/carapace-sh/carapace/example")(func(s *sandbox.Sandbox) {
+		s.Run("modifier", "--removable", "").
+			Expect(carapace.ActionValuesDescribed(
+				"admin@", "the trailing `@` is removable",
+				"localhost", "no structural suffix",
+				"user@", "the trailing `@` is removable",
+			).NoSpace('@').
+				Removable('@').
+				Usage("Removable()"))
+
+		s.Run("modifier", "--removable", "user").
+			Expect(carapace.ActionValuesDescribed(
+				"user@", "the trailing `@` is removable",
+			).NoSpace('@').
+				Removable('@').
+				Usage("Removable()"))
+	})
+}
+
 func TestPrefix(t *testing.T) {
 	os.Unsetenv("LS_COLORS")
 	sandbox.Package(t, "github.com/carapace-sh/carapace/example")(func(s *sandbox.Sandbox) {
@@ -181,6 +204,7 @@ func TestPrefix(t *testing.T) {
 				StyleF(style.ForPath).
 				Prefix("file://").
 				NoSpace('/').
+				Removable('/').
 				Usage("Prefix()").
 				Tag("files"))
 
@@ -189,6 +213,7 @@ func TestPrefix(t *testing.T) {
 				StyleF(style.ForPath).
 				Prefix("file://").
 				NoSpace('/').
+				Removable('/').
 				Usage("Prefix()").
 				Tag("files"))
 
@@ -197,6 +222,7 @@ func TestPrefix(t *testing.T) {
 				StyleF(style.ForPath).
 				Prefix("file://subdir/").
 				NoSpace('/').
+				Removable('/').
 				Usage("Prefix()").
 				Tag("files"))
 	})
@@ -347,6 +373,7 @@ func TestSplit(t *testing.T) {
 			).StyleF(style.ForPathExt).
 				Prefix("pos1 ").
 				NoSpace('*').
+				Removable('/').
 				Usage("Split()").
 				Tag("files"))
 
@@ -419,6 +446,7 @@ func TestSplitP(t *testing.T) {
 			Expect(carapace.ActionValues(
 				"subdir/",
 			).NoSpace('*').
+				Removable('/').
 				StyleF(style.ForPath).
 				Prefix("pos1>").
 				Tag("files").
@@ -428,6 +456,7 @@ func TestSplitP(t *testing.T) {
 			Expect(carapace.ActionValues(
 				"file1.txt",
 			).NoSpace('*').
+				Removable('/').
 				StyleF(style.ForPath).
 				Prefix("pos1>subdir/").
 				Suffix(" ").
@@ -447,6 +476,7 @@ func TestSplitP(t *testing.T) {
 			Expect(carapace.ActionValues(
 				"subdir/",
 			).NoSpace('*').
+				Removable('/').
 				StyleF(style.ForPath).
 				Prefix("pos1 1>").
 				Tag("files").

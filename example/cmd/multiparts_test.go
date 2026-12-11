@@ -38,7 +38,8 @@ func TestMultiparts(t *testing.T) {
 				Tag("directories").
 				StyleF(style.ForPath).
 				Prefix("DIRECTORY=").
-				NoSpace(',', '/', '='))
+				NoSpace(',', '/', '=').
+				Removable('/'))
 
 		s.Run("multiparts", "VALUE=").
 			Expect(carapace.ActionValues("one", "two", "three").
@@ -67,7 +68,8 @@ func TestMultiparts(t *testing.T) {
 				Tag("files").
 				StyleF(style.ForPath).
 				Prefix("VALUE=one,FILE=").
-				NoSpace(',', '/', '='))
+				NoSpace(',', '/', '=').
+				Removable('/'))
 
 		s.Run("multiparts", "VALUE=one,FILE=dirB/").
 			Expect(carapace.ActionValues("dirC/", "file4.md").
@@ -75,7 +77,8 @@ func TestMultiparts(t *testing.T) {
 				Prefix("dirB/").
 				StyleF(style.ForPath).
 				Prefix("VALUE=one,FILE=").
-				NoSpace(',', '/', '='))
+				NoSpace(',', '/', '=').
+				Removable('/'))
 
 		s.Run("multiparts", "--none-zero", "").
 			Expect(carapace.ActionMessage("invalid value for n [ActionValuesDescribed]: 0").

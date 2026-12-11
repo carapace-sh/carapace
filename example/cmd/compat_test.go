@@ -39,6 +39,7 @@ func TestCompat(t *testing.T) {
 				"go.mod",
 				"go.sum",
 			).NoSpace('/').
+				Removable('/').
 				Tag("files").
 				StyleF(style.ForPath).
 				Usage("ShellCompDirectiveFilterFileExt"))
@@ -47,6 +48,7 @@ func TestCompat(t *testing.T) {
 			Expect(carapace.ActionValues(
 				"subdir/",
 			).NoSpace('/').
+				Removable('/').
 				Tag("directories").
 				StyleF(style.ForPath).
 				Usage("ShellCompDirectiveFilterDirs"))
@@ -55,6 +57,7 @@ func TestCompat(t *testing.T) {
 			Expect(carapace.ActionValues(
 				"subdir2/",
 			).NoSpace('/').
+				Removable('/').
 				Tag("directories").
 				StyleF(style.ForPathExt).
 				Usage("ShellCompDirectiveFilterDirs"))
@@ -73,6 +76,7 @@ func TestCompat(t *testing.T) {
 				"go.sum",
 				"README.md",
 			).NoSpace('/').
+				Removable('/').
 				Tag("files").
 				StyleF(style.ForPath).
 				Usage("ShellCompDirectiveDefault"))
@@ -99,6 +103,7 @@ func TestCompat(t *testing.T) {
 				"go.sum",
 				"README.md",
 			).NoSpace('/').
+				Removable('/').
 				StyleF(style.ForPath).
 				Tag("files").
 				Usage(""))

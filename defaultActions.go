@@ -142,6 +142,7 @@ func ActionDirectories() Action {
 		}
 		return actionPath([]string{""}, true).
 			MultiParts("/").
+			Removable('/').
 			StyleF(style.ForPath).
 			UidF(func(s string, uc uid.Context) (*url.URL, error) { // TODO duplicated from ActionFiles
 				abs, err := c.Abs(s)
@@ -163,6 +164,7 @@ func ActionFiles(suffix ...string) Action {
 		}
 		return actionPath(suffix, false).
 			MultiParts("/").
+			Removable('/').
 			StyleF(style.ForPath).
 			UidF(func(s string, uc uid.Context) (*url.URL, error) {
 				abs, err := c.Abs(s)

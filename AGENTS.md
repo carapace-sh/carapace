@@ -119,6 +119,7 @@ cobra command invoked with _carapace subcommand
   util/                     HasVolumePrefix, etc.
   x/                        Cross-package hooks (ClearStorage, Complete)
   xdg/                      XDG directory resolution
+  state/                    Shell state directory (CARAPACE_SHELL_STATE: Value, Prune)
   traverse/                 Context type for external traverse callbacks
 
 /example/                    Integration test app (posix mode)
@@ -142,6 +143,7 @@ cobra command invoked with _carapace subcommand
     references/shell-zsh.md      Zsh deep dive
     references/pflag.md          carapace-pflag extensions (from carapace-pflag repo)
     references/bridge.md         carapace-bridge internals (from carapace-bridge repo)
+    references/state.md          State directory: snippet fragments, Prune, security model
   bash/                      Bash shell in-depth reference
     SKILL.md                      Entry point with routing table
     references/completion.md       Bash programmable completion

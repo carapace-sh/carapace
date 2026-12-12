@@ -3,7 +3,7 @@ package zsh
 import (
 	"strings"
 
-	"github.com/carapace-sh/carapace/internal/env"
+	cstate "github.com/carapace-sh/carapace/pkg/state"
 )
 
 type namedDirectories map[string]string
@@ -35,7 +35,7 @@ func (nd *namedDirectories) Replace(s string) string {
 }
 
 func init() {
-	if hashDirs := env.Hashdirs(); hashDirs != "" {
+	if hashDirs := cstate.Value("hashdirs"); hashDirs != "" {
 		for line := range strings.SplitSeq(hashDirs, "\n") {
 			if splitted := strings.SplitN(line, "=", 2); len(splitted) == 2 {
 				NamedDirectories[splitted[0]] = splitted[1]

@@ -14,13 +14,13 @@ import (
 // stateFragment sets up the per-pid state directory and writes the
 // hash -d table to the hashdirs state file, sharing the guarded setup
 // with the pkg/state snippet fragments.
-var stateFragment = func() string {
+func stateFragment() string {
 	fragment, err := cstate.Setup("zsh", cstate.NamedDirectories)
 	if err != nil {
 		return ""
 	}
 	return indent(strings.TrimRight(fragment, "\n"), "  ")
-}()
+}
 
 // indent prefixes every line including the first with the given prefix.
 func indent(script, prefix string) string {
@@ -67,7 +67,7 @@ func SnippetMulti(names []string, defaultName string, snippetFuncs string) strin
 }
 compquote '' 2>/dev/null && _%[1]v_completer
 compdef _%[1]v_completer %[3]v
-`, defaultName, shlex.Quote(uid.Executable(), shlex.Zsh), shlex.Join(names, shlex.Zsh), snippetFuncs, stateFragment)
+`, defaultName, shlex.Quote(uid.Executable(), shlex.Zsh), shlex.Join(names, shlex.Zsh), snippetFuncs, stateFragment())
 }
 
 // SnippetSingle creates a single-command zsh completion script.
@@ -112,5 +112,5 @@ function _%[1]v_completion {
   done <<<"${data}"
 }
 compquote '' 2>/dev/null && _%[1]v_completion
-compdef _%[1]v_completion %[1]v`, command, invocation, shlex.Quote(command, shlex.Zsh), stateFragment)
+compdef _%[1]v_completion %[1]v`, command, invocation, shlex.Quote(command, shlex.Zsh), stateFragment())
 }

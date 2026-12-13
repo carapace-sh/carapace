@@ -7,9 +7,152 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/carapace-sh/carapace/internal/env"
 )
 
+func TestBase(t *testing.T) {
+	clean := t.TempDir()
+
+	t.Run("override", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_BASE, "/somewhere/over/the/rainbow")
+		t.Setenv("XDG_RUNTIME_DIR", "")
+		t.Setenv("TMPDIR", "")
+		if got := Base(); got != "/somewhere/over/the/rainbow" {
+			t.Errorf("got %v", got)
+		}
+	})
+
+	t.Run("xdg", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_BASE, "")
+		t.Setenv("TMPDIR", "")
+		t.Setenv("XDG_RUNTIME_DIR", clean)
+		if got := Base(); got != clean {
+			t.Errorf("got %v", got)
+		}
+	})
+
+	t.Run("tmpdir-fallback", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_BASE, "")
+		t.Setenv("XDG_RUNTIME_DIR", "")
+		fallback := t.TempDir()
+		t.Setenv("TMPDIR", fallback)
+		if got := Base(); got != fallback {
+			t.Errorf("got %v", got)
+		}
+	})
+
+	t.Run("unset", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_BASE, "")
+		t.Setenv("XDG_RUNTIME_DIR", "")
+		t.Setenv("TMPDIR", "")
+		if got := Base(); got != "" {
+			t.Errorf("got %v", got)
+		}
+	})
+
+	t.Run("symlinked", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_BASE, "")
+		target := t.TempDir()
+		link := filepath.Join(t.TempDir(), "link")
+		if err := os.Symlink(target, link); err != nil {
+			t.Skip(err)
+		}
+		t.Setenv("TMPDIR", "")
+		t.Setenv("XDG_RUNTIME_DIR", link)
+		if got := Base(); got != "" {
+			t.Errorf("got %v", got)
+		}
+	})
+
+	t.Run("relative", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_BASE, "")
+		t.Setenv("TMPDIR", "")
+		t.Setenv("XDG_RUNTIME_DIR", "relative/path")
+		if got := Base(); got != "" {
+			t.Errorf("got %v", got)
+		}
+	})
+
+	t.Run("world-writable", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_BASE, "")
+		worldWritable := t.TempDir()
+		if err := os.Chmod(worldWritable, 0o777); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("TMPDIR", "")
+		t.Setenv("XDG_RUNTIME_DIR", worldWritable)
+		if got := Base(); got != "" {
+			t.Errorf("got %v", got)
+		}
+	})
+
+	t.Run("group-writable", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_BASE, "")
+		groupWritable := t.TempDir()
+		if err := os.Chmod(groupWritable, 0o770); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("TMPDIR", "")
+		t.Setenv("XDG_RUNTIME_DIR", groupWritable)
+		if got := Base(); got != "" {
+			t.Errorf("got %v", got)
+		}
+	})
+
+	t.Run("missing", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_BASE, "")
+		t.Setenv("TMPDIR", "")
+		t.Setenv("XDG_RUNTIME_DIR", filepath.Join(t.TempDir(), "missing"))
+		if got := Base(); got != "" {
+			t.Errorf("got %v", got)
+		}
+	})
+
+	t.Run("newline", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_BASE, "")
+		t.Setenv("TMPDIR", "")
+		t.Setenv("XDG_RUNTIME_DIR", t.TempDir()+"\nX")
+		if got := Base(); got != "" {
+			t.Errorf("got %v", got)
+		}
+	})
+
+	t.Run("world-writable-tmp", func(t *testing.T) {
+		if tmp, err := os.Stat("/tmp"); err != nil || ownedByCurrentUser(tmp) {
+			t.Skip("/tmp not usable as world-writable fallback")
+		}
+		t.Setenv(env.CARAPACE_STATE_BASE, "")
+		t.Setenv("TMPDIR", "")
+		t.Setenv("XDG_RUNTIME_DIR", "/tmp")
+		if got := Base(); got != "" {
+			t.Errorf("got %v", got)
+		}
+	})
+}
+
+func TestEscapeBase(t *testing.T) {
+	for _, tc := range []struct {
+		escape func(string) string
+		base   string
+		want   string
+	}{
+		{escapePosix, `/tmp/a"b$c\d`, `/tmp/a\"b\$c\\d`},
+		{escapePosix, "/tmp/a`b", "/tmp/a\\`b"},
+		{escapeFish, `/tmp/a"b$c\d`, `/tmp/a\"b\$c\\d`},
+		{escapeNushell, `/tmp/a"b$c\d`, `/tmp/a\"b$c\\d`},
+		{escapeElvish, `/tmp/a"b$c\d`, `/tmp/a\"b$c\\d`},
+		{escapeXonsh, `/tmp/a"b$c\d`, `/tmp/a"b$c\\d`},
+		{escapeXonsh, "/tmp/a'b", "/tmp/a\\'b"},
+	} {
+		if got := tc.escape(tc.base); got != tc.want {
+			t.Errorf("escape(%q) = %q, want %q", tc.base, got, tc.want)
+		}
+	}
+}
+
 func TestSetupErrors(t *testing.T) {
+	t.Setenv(env.CARAPACE_STATE_BASE, "/run/user/1000")
 	if _, err := Setup("csh", Builtins); err == nil {
 		t.Fatal("expected error for unsupported shell")
 	}
@@ -21,7 +164,21 @@ func TestSetupErrors(t *testing.T) {
 	}
 }
 
+func TestSetupNoBase(t *testing.T) {
+	t.Setenv(env.CARAPACE_STATE_BASE, "")
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	t.Setenv("TMPDIR", "")
+	fragment, err := Setup("bash", Builtins)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fragment != "" {
+		t.Fatalf("expected empty fragment without base, got %v", fragment)
+	}
+}
+
 func TestSetupSplicesItemsInOrder(t *testing.T) {
+	t.Setenv(env.CARAPACE_STATE_BASE, "/run/user/1000")
 	fragment, err := Setup("zsh", NamedDirectories, Builtins, Aliases)
 	if err != nil {
 		t.Fatal(err)
@@ -89,6 +246,21 @@ var execDialects = map[string]execDialect{
 	},
 }
 
+// shellEnv returns the environment without the runtime base variables,
+// so that the fragment proves it relies on the baked base alone.
+func shellEnv(extra ...string) []string {
+	result := make([]string, 0, len(os.Environ())+len(extra))
+	for _, entry := range os.Environ() {
+		if strings.HasPrefix(entry, "XDG_RUNTIME_DIR=") ||
+			strings.HasPrefix(entry, "TMPDIR=") ||
+			strings.HasPrefix(entry, env.CARAPACE_STATE_BASE+"=") {
+			continue
+		}
+		result = append(result, entry)
+	}
+	return append(result, extra...)
+}
+
 func TestSetupExecution(t *testing.T) {
 	for name, dialect := range execDialects {
 		t.Run(name, func(t *testing.T) {
@@ -97,21 +269,15 @@ func TestSetupExecution(t *testing.T) {
 				t.Skipf("%v not available", dialect.binary)
 			}
 
-			fragment, err := Snippet(name, dialect.content)
-			if err != nil {
-				t.Fatal(err)
-			}
-			script := dialect.wrapper(fragment)
-
-			run := func(env ...string) string {
+			run := func(fragment string) string {
 				t.Helper()
+				script := dialect.wrapper(fragment)
 				path := filepath.Join(t.TempDir(), "script")
 				if err := os.WriteFile(path, []byte(script), 0o600); err != nil {
 					t.Fatal(err)
 				}
 				cmd := exec.Command(binary, append(dialect.args, path)...)
-				cmd.Env = append(os.Environ(), "CARAPACE_SHELL_STATE=preexisting")
-				cmd.Env = append(cmd.Env, env...)
+				cmd.Env = shellEnv("CARAPACE_SHELL_STATE=preexisting")
 				out, err := cmd.CombinedOutput()
 				if err != nil {
 					t.Fatalf("%v: %v", err, string(out))
@@ -120,7 +286,17 @@ func TestSetupExecution(t *testing.T) {
 			}
 
 			clean := t.TempDir()
-			out := run("XDG_RUNTIME_DIR=" + clean)
+			t.Setenv(env.CARAPACE_STATE_BASE, "")
+			t.Setenv("TMPDIR", "")
+			t.Setenv("XDG_RUNTIME_DIR", clean)
+			fragment, err := Snippet(name, dialect.content)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if fragment == "" {
+				t.Fatal("expected fragment")
+			}
+			out := run(fragment)
 			if findFile(t, clean, "marker") == "" {
 				t.Errorf("clean run did not write the state file: %v", out)
 			}
@@ -129,7 +305,16 @@ func TestSetupExecution(t *testing.T) {
 			}
 
 			fallback := t.TempDir()
-			out = run("XDG_RUNTIME_DIR=", "TMPDIR="+fallback)
+			t.Setenv("XDG_RUNTIME_DIR", "")
+			t.Setenv("TMPDIR", fallback)
+			fragment, err = Snippet(name, dialect.content)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if fragment == "" {
+				t.Fatal("expected fragment")
+			}
+			out = run(fragment)
 			if findFile(t, fallback, "marker") == "" {
 				t.Errorf("fallback run did not write the state file: %v", out)
 			}
@@ -137,27 +322,29 @@ func TestSetupExecution(t *testing.T) {
 				t.Errorf("fallback run state: %v", out)
 			}
 
-			if tmp, err := os.Stat("/tmp"); err != nil || ownedByCurrentUser(tmp) {
-				t.Skip("/tmp not usable as world-writable fallback")
-			}
-			out = run("XDG_RUNTIME_DIR=/tmp", "TMPDIR=/tmp")
-			if strings.Contains(out, filepath.Join("/tmp", "carapace", "state")) {
-				t.Errorf("world-writable run state: %v", out)
-			}
-
-			planted := t.TempDir()
-			if err := os.MkdirAll(filepath.Join(planted, "elsewhere"), 0o700); err != nil {
+			readOnly := t.TempDir()
+			scope := filepath.Join(readOnly, Scope, "1000")
+			if err := os.MkdirAll(scope, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.Symlink(filepath.Join(planted, "elsewhere"), filepath.Join(planted, "carapace")); err != nil {
-				t.Skip(err)
+			if err := os.Chmod(scope, 0o500); err != nil {
+				t.Fatal(err)
 			}
-			out = run("XDG_RUNTIME_DIR=" + planted)
-			if marker := findFile(t, planted, "marker"); marker != "" {
-				t.Errorf("planted run wrote the state file: %v: %v", marker, out)
+			t.Setenv("TMPDIR", "")
+			t.Setenv("XDG_RUNTIME_DIR", readOnly)
+			fragment, err = Snippet(name, dialect.content)
+			if err != nil {
+				t.Fatal(err)
 			}
-			if strings.Contains(out, filepath.Join(planted, "carapace", "state")) {
-				t.Errorf("planted run state: %v", out)
+			if fragment == "" {
+				t.Fatal("expected fragment")
+			}
+			out = run(fragment)
+			if strings.Contains(out, filepath.Join(readOnly, "carapace", "state")) {
+				t.Errorf("read-only scope was used: %v", out)
+			}
+			if marker := findFile(t, readOnly, "marker"); marker != "" {
+				t.Errorf("read-only scope was written: %v", marker)
 			}
 		})
 	}

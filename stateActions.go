@@ -35,11 +35,11 @@ func stateLines(content string) []string {
 	return vals
 }
 
-// ActionBuiltins completes shell builtins
+// ActionShellBuiltins completes shell builtins
 //
 //	echo
 //	cd
-func ActionBuiltins() Action {
+func ActionShellBuiltins() Action {
 	return ActionCallback(func(c Context) Action {
 		action := ActionValues(readShellKey("builtins")...)
 		switch os.Getenv("CARAPACE_SHELL") {
@@ -54,11 +54,11 @@ func ActionBuiltins() Action {
 	}).Tag("shell builtins")
 }
 
-// ActionFunctions completes shell functions
+// ActionShellFunctions completes shell functions
 //
 //	my_func
 //	_my_private_func
-func ActionFunctions(hidden bool) Action {
+func ActionShellFunctions(hidden bool) Action {
 	return ActionCallback(func(c Context) Action {
 		vals := readShellKey("functions")
 		if !hidden && !strings.HasPrefix(c.Value, "_") {
@@ -73,31 +73,31 @@ func ActionFunctions(hidden bool) Action {
 	}).Tag("shell functions")
 }
 
-// ActionJobSpecs completes shell job specifications
+// ActionShellJobSpecs completes shell job specifications
 //
 //	%1
 //	%2
-func ActionJobSpecs() Action {
+func ActionShellJobSpecs() Action {
 	return ActionCallback(func(c Context) Action {
 		return ActionValues(readShellKey("jobs")...)
 	}).Tag("job specs")
 }
 
-// ActionAliases completes shell aliases
+// ActionShellAliases completes shell aliases
 //
 //	ll
 //	la
-func ActionAliases() Action {
+func ActionShellAliases() Action {
 	return ActionCallback(func(c Context) Action {
 		return ActionValues(readShellKey("aliases")...)
 	}).Tag("shell aliases")
 }
 
-// ActionVariables completes shell variable names
+// ActionShellVariables completes shell variable names
 //
 //	PATH
 //	HOME
-func ActionVariables() Action {
+func ActionShellVariables() Action {
 	return ActionCallback(func(c Context) Action {
 		return ActionValues(readShellKey("variables")...)
 	}).Tag("shell variables")

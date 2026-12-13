@@ -82,7 +82,7 @@ cobra command invoked with _carapace subcommand
   command.go                _carapace hidden subcommand + spec/style subcommands
   compat.go                 Cobra bridge: registerValidArgsFunction, registerFlagCompletion
   defaultActions.go         ActionValues, ActionFiles, ActionDirectories, ActionCommands, etc.
-  shellActions.go           ActionAliases, ActionBuiltins, ActionFunctions, ActionJobSpecs, ActionVariables (shell state items)
+  stateActions.go           ActionShellAliases, ActionShellBuiltins, ActionShellFunctions, ActionShellJobSpecs, ActionShellVariables (shell state items)
   internalActions.go        ActionCallback, ActionExecCommand, ActionImport, ActionMessage
   diff.go                   Diff() action
   log.go                    LOG (conditional logging)

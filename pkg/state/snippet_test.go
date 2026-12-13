@@ -203,7 +203,7 @@ var execDialects = map[string]execDialect{
 	"bash": {
 		binary: "bash",
 		wrapper: func(fragment string) string {
-			return "function tf {\n" + fragment + "printf 'STATE=%s\\n' \"$CARAPACE_SHELL_STATE\"\n}\ntf\n"
+			return "function tf {\n" + fragment + "printf 'STATE=%s\\n' \"$_carapace_state\"\n}\ntf\n"
 		},
 		content: `printf 'ran\n' > "$_carapace_state/marker"`,
 	},
@@ -211,14 +211,14 @@ var execDialects = map[string]execDialect{
 		binary: "zsh",
 		args:   []string{"-f"},
 		wrapper: func(fragment string) string {
-			return "function tf {\n" + fragment + "printf 'STATE=%s\\n' \"$CARAPACE_SHELL_STATE\"\n}\ntf\n"
+			return "function tf {\n" + fragment + "printf 'STATE=%s\\n' \"$_carapace_state\"\n}\ntf\n"
 		},
 		content: `printf 'ran\n' > "$_carapace_state/marker"`,
 	},
 	"fish": {
 		binary: "fish",
 		wrapper: func(fragment string) string {
-			return "function tf\n" + fragment + "printf 'STATE=%s\\n' \"$CARAPACE_SHELL_STATE\"\nend\ntf\n"
+			return "function tf\n" + fragment + "printf 'STATE=%s\\n' \"$_carapace_state\"\nend\ntf\n"
 		},
 		content: `printf 'ran\n' > "$_carapace_state/marker"`,
 	},
@@ -240,7 +240,7 @@ var execDialects = map[string]execDialect{
 		binary: "xonsh",
 		args:   []string{"--no-rc"},
 		wrapper: func(fragment string) string {
-			return "carapace_env = {'CARAPACE_SHELL': 'xonsh'}\n" + fragment + "print(carapace_env['CARAPACE_SHELL_STATE'])\n"
+			return fragment + "print(carapace_state)\n"
 		},
 		content: `with open(os.path.join(carapace_state, 'marker'), 'w') as f: f.write('ran\n')`,
 	},

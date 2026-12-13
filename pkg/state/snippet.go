@@ -13,11 +13,11 @@ const Scope = "carapace/state"
 
 // Setup returns shell code that creates the per-pid state directory
 // (<base>/<Scope>/<uid>/<pid>) below the runtime base validated at
-// generation time, exports CARAPACE_SHELL_STATE for the completion
-// invocation, and writes the given standard state items as state
+// generation time and writes the given standard state items as state
 // files. An empty fragment is returned when no validated base exists,
 // so consumers omit the state block entirely. An error is returned
-// for unsupported shells and for items the shell does not provide.
+// for unsupported shells, for items the shell does not provide and
+// when no items are given.
 func Setup(shell string, items ...string) (string, error) {
 	producers := shellProducers[shell]
 	content := make([]string, 0, len(items))
@@ -33,27 +33,31 @@ func Setup(shell string, items ...string) (string, error) {
 
 // Snippet returns shell code that creates the per-pid state directory
 // (<base>/<Scope>/<uid>/<pid>) below the runtime base validated at
-// generation time and makes it available for the completion
-// invocation. An empty fragment is returned when no validated base
-// exists, so consumers omit the state block entirely:
+// generation time. An empty fragment is returned when no validated
+// base exists, so consumers omit the state block entirely. The
+// fragments never touch the environment; consumers pass
+// CARAPACE_SHELL_STATE explicitly, reading the dialect's path
+// variable:
 //
-//   - bash, bash-ble, oil, zsh: exports CARAPACE_SHELL_STATE within the
-//     given content ($_carapace_state remains available)
-//   - fish: exports CARAPACE_SHELL_STATE within the given content ($_carapace_state)
-//   - nushell: assigns $carapace_state, for with-env usage
-//   - elvish: assigns $carapace-state, requires "use path" and "use os" (path:is-dir check, os:stat ownership check)
-//   - xonsh: assigns carapace_state and carapace_env['CARAPACE_SHELL_STATE']
+//   - bash, bash-ble, oil, zsh: $_carapace_state
+//   - fish: $_carapace_state
+//   - nushell: $carapace_state, for with-env usage
+//   - elvish: $carapace-state, requires "use path" and "use os" (path:is-dir check, os:stat ownership check)
+//   - xonsh: carapace_state
 //
 // The given content is dialect code writing the state files; it is
 // placed where the state directory is known to be usable and must not
-// carry leading indentation. When the directory cannot be created
-// safely, CARAPACE_SHELL_STATE is unset or left empty, so completion
-// degrades gracefully. Cleanup is left to Prune; snippets must not
-// remove anything themselves.
+// carry leading indentation or be empty. When the directory cannot be
+// created safely, the path variable is cleared and the content is
+// skipped, so completion degrades gracefully. Cleanup is left to
+// Prune; snippets must not remove anything themselves.
 func Snippet(shell, content string) (string, error) {
 	base := Base()
 	if base == "" {
 		return "", nil
+	}
+	if strings.TrimSpace(content) == "" {
+		return "", fmt.Errorf("empty content")
 	}
 	switch shell {
 	case "bash", "bash-ble", "oil", "zsh":
@@ -92,23 +96,19 @@ func splice(prefix, content, suffix, indent string) string {
 
 func posixPrefix(base string) string {
 	return fmt.Sprintf(`local _carapace_state="%v/%v/$(id -u)/$$"
-if mkdir -m 700 -p "$_carapace_state" 2>/dev/null && [ ! -L "$_carapace_state" ] && [ -O "$_carapace_state" ]; then
-  export CARAPACE_SHELL_STATE="$_carapace_state"`, base, Scope)
+if mkdir -m 700 -p "$_carapace_state" 2>/dev/null && [ ! -L "$_carapace_state" ] && [ -O "$_carapace_state" ]; then`, base, Scope)
 }
 
 var posixSuffix = `else
-  unset CARAPACE_SHELL_STATE
   _carapace_state=""
 fi`
 
 func fishPrefix(base string) string {
 	return fmt.Sprintf(`set --local _carapace_state "%v/%v/"(id -u)"/"$fish_pid
-if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; and not test -L "$_carapace_state"; and test -O "$_carapace_state"
-  set --export CARAPACE_SHELL_STATE "$_carapace_state"`, base, Scope)
+if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; and not test -L "$_carapace_state"; and test -O "$_carapace_state"`, base, Scope)
 }
 
 var fishSuffix = `else
-  set -e CARAPACE_SHELL_STATE
   set _carapace_state ""
 end`
 
@@ -155,8 +155,7 @@ if carapace_ok:`, base)
 }
 
 var xonshSuffix = `else:
-    carapace_state = ''
-carapace_env['CARAPACE_SHELL_STATE'] = carapace_state`
+    carapace_state = ''`
 
 // shellProducers holds the state file statements per shell and item;
 // each writes into the state directory provided by its dialect.

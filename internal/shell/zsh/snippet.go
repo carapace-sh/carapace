@@ -44,6 +44,7 @@ func SnippetMulti(names []string, defaultName string, snippetFuncs string) strin
 
 %[5]v
   lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_SHELL_STATE="${_carapace_state}" %[2]v "${command}" _carapace zsh 2>/dev/null)"
+  unset CARAPACE_SHELL_STATE
 
   local zstyle message noprefix data
   IFS=$'\001' read -r -d '' zstyle message noprefix data <<<"${lines}"
@@ -90,6 +91,7 @@ function _%[1]v_completion {
 
 %[4]v
   lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_SHELL_STATE="${_carapace_state}" %[2]v 2>/dev/null)"
+  unset CARAPACE_SHELL_STATE
 
   local zstyle message noprefix data
   IFS=$'\001' read -r -d '' zstyle message noprefix data <<<"${lines}"

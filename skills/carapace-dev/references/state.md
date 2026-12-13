@@ -89,6 +89,7 @@ Notes:
 - **The xonsh fragment imports `os` itself**; it cannot rely on the consumer's context.
 - **Failure clears the path variable, not just the environment variable.** A command-line assignment like `CARAPACE_SHELL_STATE="${state_dir}"` applies to the child regardless of an enclosing `unset`, so consumers that pass the path explicitly (as the zsh snippets do) must read a *variable* that the fragment cleared on failure — unsetting only `CARAPACE_SHELL_STATE` is dead code in that pattern.
 - The zsh snippets (`internal/shell/zsh/snippet.go`) embed the shared POSIX fragment from `state.Setup("zsh", state.NamedDirectories)` (with the `hash -d` producer) instead of maintaining their own copy, so guard changes cannot drift between them.
+- **The export exists for pipe-based consumers.** Consumers that invoke carapace directly pass `CARAPACE_SHELL_STATE` as a command-line assignment; consumers that invoke it through a pipe (`… | xargs carapace …`) can only rely on environment inheritance, which is why the POSIX and fish fragments export the variable. The core zsh snippets pass explicitly and `unset CARAPACE_SHELL_STATE` after the invocation, so the session environment stays clean between completions.
 - Nushell's `mkdir` has no mode flag, so the fragment `chmod 700`s the state directory after creating it.
 - The elvish fragment requires the consumer to `use path` and `use os` (elvish only allows `use` at the top level of a module, so the fragment cannot emit them).
 

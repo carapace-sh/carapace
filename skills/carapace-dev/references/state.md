@@ -107,6 +107,10 @@ Notes:
 - **Async pruning is best-effort.** `Prune` runs in a fire-and-forget goroutine (`complete.go`) and a very fast completion process may exit before it finishes; the next completion retries. This keeps the completion latency unaffected.
 - **Fixated base can go stale.** The baked base is regenerated only when the snippet is regenerated; if the runtime location changes afterwards (e.g. dotfiles synced to a machine with a different uid), `mkdir` fails or the read side refuses and state silently degrades until the snippet is regenerated. Passing only a PID (recomputing the path on the Go side) was considered and rejected: the shell still needs the path to write files, and a `_carapace state` subcommand to centralize writes would double the per-completion process spawns.
 
+## Benchmarks
+
+`go test -bench . ./pkg/state/` measures the state mechanism: `BenchmarkValue` (guarded reads by file size), `BenchmarkGuards` (layout/scope checks), `BenchmarkPruneScan`/`BenchmarkPruneRemove` (sibling scans and removal) and `BenchmarkFragment` (per-completion cost of the shell fragments in a real shell, as the delta between a baseline loop and the state block, against a shell holding a large captured state). The fragment numbers are what decides whether captures may run on every completion; they assume tmpfs-backed runtime directories.
+
 ## Prune Behavior
 
 - Triggered at the start of every completion (`complete.go`), asynchronous relative to the completion itself.

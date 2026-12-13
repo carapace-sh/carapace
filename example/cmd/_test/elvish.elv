@@ -1,5 +1,6 @@
 use path
 use os
+use builtin
 var carapace-state = (path:join "/run/user/1000" carapace state (to-string (num (id -u))) (to-string (num $pid)))
 var carapace-ok = $false
 try {

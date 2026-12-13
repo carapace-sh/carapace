@@ -26,6 +26,7 @@ const (
 	CARAPACE_SANDBOX            = "CARAPACE_SANDBOX"            // mock context for sandbox tests
 	CARAPACE_SHELL              = "CARAPACE_SHELL"              // overrides the assumed calling shell for compline patching
 	CARAPACE_SHELL_STATE        = "CARAPACE_SHELL_STATE"        // directory provided by the calling shell for passing state files
+	CARAPACE_STATE              = "CARAPACE_STATE"              // state items to capture in the generated snippets
 	CARAPACE_STATE_BASE         = "CARAPACE_STATE_BASE"         // overrides the state directory runtime base for tests
 	CARAPACE_TOOLTIP            = "CARAPACE_TOOLTIP"            // enable tooltip style
 	CARAPACE_UNFILTERED         = "CARAPACE_UNFILTERED"         // skip the final filtering step

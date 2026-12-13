@@ -44,6 +44,12 @@ func Selected(shell string) ([]string, error) {
 	return items, nil
 }
 
+// Indent prefixes every line including the first with the given
+// prefix, for embedding a fragment into an indented context.
+func Indent(script, prefix string) string {
+	return prefix + strings.ReplaceAll(script, "\n", "\n"+prefix)
+}
+
 // SetupSelected returns the state fragment for the state items
 // selected by CARAPACE_STATE (see Selected). An empty fragment is
 // returned when no validated base exists or nothing is selected, so

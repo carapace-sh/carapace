@@ -1,3 +1,16 @@
+import os
+carapace_state = os.path.join('/run/user/1000', 'carapace', 'state', str(os.getuid()), str(os.getpid()))
+carapace_ok = False
+try:
+    os.makedirs(carapace_state, mode=0o700, exist_ok=True)
+    carapace_ok = True
+except Exception:
+    carapace_ok = False
+if carapace_ok:
+    with open(os.path.join(carapace_state, 'aliases'), 'w') as f: f.write('\n'.join(__xonsh__.aliases.keys()))
+    with open(os.path.join(carapace_state, 'builtins'), 'w') as f: f.write('\n'.join(vars(__xonsh__.builtins).keys()))
+    with open(os.path.join(carapace_state, 'functions'), 'w') as f: f.write('\n'.join(k for k, v in __xonsh__.ctx.items() if callable(v)))
+    with open(os.path.join(carapace_state, 'variables'), 'w') as f: f.write('\n'.join(__xonsh__.env.keys()))
 from xonsh.completers.completer import add_one_completer
 from xonsh.completers.tools import contextual_command_completer
 
@@ -12,7 +25,7 @@ def _example__multi_completer(context):
 
     output, _ = sub_proc_get_output(
         'example-multi', context.command, '_carapace', 'xonsh',
-        CARAPACE_COMPLINE=context.words_before_cursor + " " + context.raw_prefix,
+        CARAPACE_COMPLINE=context.words_before_cursor + " " + context.raw_prefix, CARAPACE_SHELL_STATE=carapace_state,
     )
 
     try:

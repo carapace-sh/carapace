@@ -1,6 +1,17 @@
+use path
+use os
+var carapace-state = (path:join "/run/user/1000" carapace state (to-string (num (id -u))) (to-string (num $pid)))
+var carapace-ok = $false
+try {
+  mkdir -p -m 700 $carapace-state 2>/dev/null
+  set carapace-ok = $true
+} catch { }
+if $carapace-ok {
+  print (keys $builtin: | to-lines | slurp) > (path:join $carapace-state builtins)
+}
 put example-multi identify convert | each {|c|
     set edit:completion:arg-completer[$c] = {|@arg|
-        example-multi $c _carapace elvish (all $arg) | from-json | each {|completion|
+        with [E:CARAPACE_SHELL_STATE = $carapace-state] { example-multi $c _carapace elvish (all $arg) } | from-json | each {|completion|
     		put $completion[Messages] | all (one) | each {|m|
     			edit:notify (styled "error: " red)$m
     		}

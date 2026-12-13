@@ -3,7 +3,6 @@ package zsh
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	shlex "github.com/carapace-sh/carapace-shlex/v2"
@@ -16,20 +15,11 @@ import (
 // hash -d table to the hashdirs state file, sharing the guarded setup
 // with the pkg/state snippet fragments.
 func stateFragment() string {
-	items, err := cstate.Selected("zsh")
-	if err != nil || !slices.Contains(items, cstate.NamedDirectories) {
+	fragment, err := cstate.SetupSelected("zsh")
+	if err != nil || fragment == "" {
 		return ""
 	}
-	fragment, err := cstate.Setup("zsh", cstate.NamedDirectories)
-	if err != nil {
-		return ""
-	}
-	return indent(strings.TrimRight(fragment, "\n"), "  ")
-}
-
-// indent prefixes every line including the first with the given prefix.
-func indent(script, prefix string) string {
-	return prefix + strings.ReplaceAll(script, "\n", "\n"+prefix)
+	return cstate.Indent(strings.TrimRight(fragment, "\n"), "  ") + "\n"
 }
 
 // Snippet creates the zsh completion script.
@@ -39,6 +29,11 @@ func Snippet(cmd *cobra.Command) string {
 
 // SnippetMulti creates a multi-completer zsh completion script.
 func SnippetMulti(names []string, defaultName string, snippetFuncs string) string {
+	fragment := stateFragment()
+	stateEnv := ""
+	if fragment != "" {
+		stateEnv = ` CARAPACE_SHELL_STATE="${_carapace_state}"`
+	}
 	return fmt.Sprintf(`#compdef %[3]v
 # shellcheck shell=bash disable=SC1087,SC2034,SC2086,SC2124,SC2154,SC2155,SC2174
 %[4]vfunction _%[1]v_completer {
@@ -47,8 +42,7 @@ func SnippetMulti(names []string, defaultName string, snippetFuncs string) strin
   local IFS=$'\n'
   local lines
 
-%[5]v
-  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_SHELL_STATE="${_carapace_state}" %[2]v "${command}" _carapace zsh 2>/dev/null)"
+%[5]v  lines="$(CARAPACE_COMPLINE="${compline}"%[6]v %[2]v "${command}" _carapace zsh 2>/dev/null)"
 
   local zstyle message noprefix data
   IFS=$'\001' read -r -d '' zstyle message noprefix data <<<"${lines}"
@@ -72,7 +66,7 @@ func SnippetMulti(names []string, defaultName string, snippetFuncs string) strin
 }
 compquote '' 2>/dev/null && _%[1]v_completer
 compdef _%[1]v_completer %[3]v
-`, defaultName, shlex.Quote(uid.Executable(), shlex.Zsh), shlex.Join(names, shlex.Zsh), snippetFuncs, stateFragment())
+`, defaultName, shlex.Quote(uid.Executable(), shlex.Zsh), shlex.Join(names, shlex.Zsh), snippetFuncs, fragment, stateEnv)
 }
 
 // SnippetSingle creates a single-command zsh completion script.
@@ -80,6 +74,11 @@ compdef _%[1]v_completer %[3]v
 // (for multi-completer subcommands). When false, the executable is invoked
 // without an explicit command (standalone mode).
 func SnippetSingle(command string, explicitCommand bool) string {
+	fragment := stateFragment()
+	stateEnv := ""
+	if fragment != "" {
+		stateEnv = ` CARAPACE_SHELL_STATE="${_carapace_state}"`
+	}
 
 	invocation := fmt.Sprintf("%v _carapace zsh", shlex.Quote(uid.Executable(), shlex.Zsh))
 	if explicitCommand {
@@ -93,8 +92,7 @@ function _%[1]v_completion {
   local IFS=$'\n'
   local lines
 
-%[4]v
-  lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_SHELL_STATE="${_carapace_state}" %[2]v 2>/dev/null)"
+%[4]v  lines="$(CARAPACE_COMPLINE="${compline}"%[5]v %[2]v 2>/dev/null)"
 
   local zstyle message noprefix data
   IFS=$'\001' read -r -d '' zstyle message noprefix data <<<"${lines}"
@@ -117,5 +115,5 @@ function _%[1]v_completion {
   done <<<"${data}"
 }
 compquote '' 2>/dev/null && _%[1]v_completion
-compdef _%[1]v_completion %[1]v`, command, invocation, shlex.Quote(command, shlex.Zsh), stateFragment())
+compdef _%[1]v_completion %[1]v`, command, invocation, shlex.Quote(command, shlex.Zsh), fragment, stateEnv)
 }

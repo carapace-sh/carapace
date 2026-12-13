@@ -22,7 +22,7 @@ Some state cannot be passed through the environment: the zsh `hash -d` table (na
 
 ## Selection
 
-`CARAPACE_STATE` gates the state mechanism at snippet-generation time: unset or empty selects nothing (no state block is generated at all), `all` selects every item the shell provides, otherwise a comma-separated list of item names with unknown names failing generation. `state.Selected(shell)` expands the variable and `state.SetupSelected(shell)` returns the fragment, or an empty one when nothing is selected or no base exists. Each generator writes only the items it consumes; the core zsh snippet writes `hashdirs` when it is selected, the carapace-bin generators write the selected capture items.
+`CARAPACE_STATE` gates the state mechanism at snippet-generation time: unset or empty selects nothing (no state block is generated at all), `all` selects every item the shell provides, otherwise a comma-separated list of item names with unknown names failing generation. `state.Selected(shell)` expands the variable and `state.SetupSelected(shell)` returns the fragment, or an empty one when nothing is selected or no base exists. Every shell snippet writes exactly the selected items and passes `CARAPACE_SHELL_STATE` to its carapace invocation only when the block is present; the state directory is shared per shell process, so the items are available to every integration running in that session.
 
 ## State Items
 

@@ -131,26 +131,6 @@ func TestBase(t *testing.T) {
 	})
 }
 
-func TestEscapeBase(t *testing.T) {
-	for _, tc := range []struct {
-		escape func(string) string
-		base   string
-		want   string
-	}{
-		{escapePosix, `/tmp/a"b$c\d`, `/tmp/a\"b\$c\\d`},
-		{escapePosix, "/tmp/a`b", "/tmp/a\\`b"},
-		{escapeFish, `/tmp/a"b$c\d`, `/tmp/a\"b\$c\\d`},
-		{escapeNushell, `/tmp/a"b$c\d`, `/tmp/a\"b$c\\d`},
-		{escapeElvish, `/tmp/a"b$c\d`, `/tmp/a\"b$c\\d`},
-		{escapeXonsh, `/tmp/a"b$c\d`, `/tmp/a"b$c\\d`},
-		{escapeXonsh, "/tmp/a'b", "/tmp/a\\'b"},
-	} {
-		if got := tc.escape(tc.base); got != tc.want {
-			t.Errorf("escape(%q) = %q, want %q", tc.base, got, tc.want)
-		}
-	}
-}
-
 func TestSetupErrors(t *testing.T) {
 	t.Setenv(env.CARAPACE_STATE_BASE, "/run/user/1000")
 	if _, err := Setup("csh", Builtins); err == nil {

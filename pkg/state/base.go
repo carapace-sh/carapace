@@ -42,28 +42,3 @@ func baseValid(dir string) bool {
 	}
 	return true
 }
-
-// escapePosix escapes the base for a POSIX double-quoted string.
-func escapePosix(base string) string {
-	return strings.NewReplacer(`\`, `\\`, `"`, `\"`, `$`, `\$`, "`", "\\`").Replace(base)
-}
-
-// escapeFish escapes the base for a fish double-quoted string.
-func escapeFish(base string) string {
-	return strings.NewReplacer(`\`, `\\`, `"`, `\"`, `$`, `\$`).Replace(base)
-}
-
-// escapeNushell escapes the base for a nushell double-quoted string.
-func escapeNushell(base string) string {
-	return strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(base)
-}
-
-// escapeElvish escapes the base for an elvish double-quoted string.
-func escapeElvish(base string) string {
-	return escapeNushell(base)
-}
-
-// escapeXonsh escapes the base for a xonsh single-quoted string.
-func escapeXonsh(base string) string {
-	return strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(base)
-}

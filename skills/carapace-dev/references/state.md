@@ -53,7 +53,7 @@ The runtime base is validated once at snippet-generation time by the same Go pri
 - **No group/other write access** — `perm&0o022 == 0`, which the shell could not check portably; this is what makes planting below the base impossible for other local users.
 - **Shape** — values containing newlines are refused, as they would break every embedded string literal.
 - **`CARAPACE_STATE_BASE`** — test-only override, used verbatim without validation so golden fixtures stay byte-stable across machines.
-- **Escaping** — the validated base is escaped per dialect (POSIX/fish/nushell/elvish/xonsh double- and single-quoted string rules) before being baked in; escaping is unit-tested.
+- **Escaping** — the validated base is escaped via `shlex.Escape` per dialect before being baked into the fragments' string literals.
 
 ### Go side — reads (`Value`)
 

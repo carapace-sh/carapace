@@ -3,6 +3,8 @@ package state
 import (
 	"fmt"
 	"strings"
+
+	shlex "github.com/carapace-sh/carapace-shlex/v2"
 )
 
 // Scope is the directory below the runtime location under which
@@ -62,15 +64,15 @@ func Snippet(shell, content string) (string, error) {
 	}
 	switch shell {
 	case "bash", "bash-ble", "oil", "zsh":
-		return splice(posixPrefix(escapePosix(base)), content, posixSuffix, "  "), nil
+		return splice(posixPrefix(shlex.Escape(base, shlex.Bash)), content, posixSuffix, "  "), nil
 	case "fish":
-		return splice(fishPrefix(escapeFish(base)), content, fishSuffix, "  "), nil
+		return splice(fishPrefix(shlex.Escape(base, shlex.Fish)), content, fishSuffix, "  "), nil
 	case "nushell":
-		return splice(nushellPrefix(escapeNushell(base)), content, nushellSuffix, "  "), nil
+		return splice(nushellPrefix(shlex.Escape(base, shlex.Nushell)), content, nushellSuffix, "  "), nil
 	case "elvish":
-		return splice(elvishPrefix(escapeElvish(base)), content, elvishSuffix, "  "), nil
+		return splice(elvishPrefix(shlex.Escape(base, shlex.Elvish)), content, elvishSuffix, "  "), nil
 	case "xonsh":
-		return splice(xonshPrefix(escapeXonsh(base)), content, xonshSuffix, "    "), nil
+		return splice(xonshPrefix(shlex.Escape(base, shlex.Xonsh)), content, xonshSuffix, "    "), nil
 	default:
 		return "", fmt.Errorf("unsupported shell: %v", shell)
 	}

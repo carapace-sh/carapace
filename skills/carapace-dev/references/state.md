@@ -27,7 +27,7 @@ Standard state items are defined as file name constants in `pkg/state/item.go` (
 <runtime>/carapace/state/<uid>/<pid>
 ```
 
-- `<runtime>`: `$XDG_RUNTIME_DIR`, falling back to `${TMPDIR:-/tmp}` (per-dialect resolution, see below). Under XDG this is a root-owned, mode-700 directory per user.
+- `<runtime>`: `$XDG_RUNTIME_DIR`, falling back to `$TMPDIR`; both must be real (non-symlinked) directories owned by the current user, so a world-writable `/tmp` is refused and the feature degrades to no state on systems without a user-private runtime dir (per-dialect resolution, see below). Under XDG this is a root-owned, mode-700 directory per user.
 - `carapace/state`: the shared scope, defined by `state.Scope` (`"carapace/state"`).
 - `<uid>`: per-user scope (`id -u`).
 - `<pid>`: per-shell directory, recreated by every shell instance. The shell rewrites its state files on every completion, so directory/file mtime is a liveness signal.
@@ -61,17 +61,17 @@ The state directory travels through the environment (`CARAPACE_SHELL_STATE`), so
 
 `state.Setup(shell, items...)` splices the dialect-specific setup around the producer statements of the requested state items (which run *only* when the checks pass); `state.Snippet(shell, content)` is the underlying free-form variant. All dialects resolve the runtime dir themselves, `mkdir` the per-pid directory, and then verify before use:
 
-| Dialect | runtime-dir resolution | symlink checks (`carapace`, `carapace/state`, scope, state) | ownership checks (scope, state) | failure behavior |
-|---------|------------------------|--------------------------------|--------------------------------|------------------|
-| bash, bash-ble, oil, zsh | `${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}` | `[ ! -L ]` (test builtins) | `[ -O ]` | `CARAPACE_SHELL_STATE` unset, path variable cleared, content skipped |
-| fish | `test -d`/`-O`/`! -L` on `XDG_RUNTIME_DIR`, else TMPDIR | `not test -L` | `test -O` | unset, path variable cleared, content skipped |
-| nushell | `path type == "dir"` on XDG, else TMPDIR | `path type == "dir"` (reports `symlink` for links) | `ls -l` + `id -un` user comparison (portable, no GNU `stat -c`) | `$carapace_state` = `""`, content skipped |
-| elvish | `path:is-dir $E:XDG_RUNTIME_DIR`, else TMPDIR | `path:is-dir` (Lstat semantics: symlink → false) | `os:stat … [sys][uid]` | `$carapace-state` = `""`, content skipped |
-| xonsh | `XDG_RUNTIME_DIR` or tempfile.gettempdir() | `os.path.islink` | `st_uid` comparison | `carapace_state` = `''`, env var empty, content skipped |
+| Dialect | runtime-dir resolution | symlink checks (`carapace`, `carapace/state`, scope, state) | ownership checks (base, scope, state) | failure behavior |
+|---------|------------------------|--------------------------------|------------------|-------|
+| bash, bash-ble, oil, zsh | first of `XDG_RUNTIME_DIR`/`TMPDIR` passing `! -L`, `-d`, `-O` | `[ ! -L ]` (test builtins) | `[ -O ]` | `CARAPACE_SHELL_STATE` unset, path variable cleared, content skipped |
+| fish | first of `XDG_RUNTIME_DIR`/`TMPDIR` passing `! -L`, `-d`, `-O` | `not test -L` | `test -O` | unset, path variable cleared, content skipped |
+| nushell | first of `XDG_RUNTIME_DIR`/`TMPDIR` passing `path type == "dir"` (no symlink) and parent-listing user comparison | `path type == "dir"` (reports `symlink` for links) | `ls -l` + `id -un` user comparison (portable, no GNU `stat -c`) | `$carapace_state` = `""`, content skipped |
+| elvish | first of `XDG_RUNTIME_DIR`/`TMPDIR` passing `path:is-dir` (no symlink) and `os:stat` uid comparison | `path:is-dir` (Lstat semantics: symlink → false) | `os:stat … [sys][uid]` | `$carapace-state` = `""`, content skipped |
+| xonsh | first of `XDG_RUNTIME_DIR`/`TMPDIR` passing `isdir`, `not islink`, `st_uid` check | `os.path.islink` | `st_uid` comparison | `carapace_state` = `''`, env var empty, content skipped |
 
 Notes:
 
-- **Ownership is checked on the `<uid>` scope and the state directory only.** The `carapace`/`carapace/state` ancestors are checked for symlink freedom but not ownership, so an administrator pre-creating them (e.g. via `tmpfiles.d`) with restrictive permissions still works for every user.
+- **Ownership is checked on the runtime base, the `<uid>` scope and the state directory.** The `carapace`/`carapace/state` ancestors are checked for symlink freedom but not ownership, so an administrator pre-creating them (e.g. via `tmpfiles.d`) with restrictive permissions still works for every user.
 - **The fish fragment must use `set --export`, not `set --local --export`.** Inside an `if` block (where the fragment runs), `--local` confines the variable to the block scope and the export never reaches child processes. Plain `--export` is visible to children and does not leak after the enclosing function returns. Sourcing the fragment (`source`) also breaks `--local` semantics — the fragment is meant to be inlined into a function.
 - **The xonsh fragment imports `os` itself**; it cannot rely on the consumer's context.
 - **Failure clears the path variable, not just the environment variable.** A command-line assignment like `CARAPACE_SHELL_STATE="${state_dir}"` applies to the child regardless of an enclosing `unset`, so consumers that pass the path explicitly (as the zsh snippets do) must read a *variable* that the fragment cleared on failure — unsetting only `CARAPACE_SHELL_STATE` is dead code in that pattern.
@@ -81,8 +81,7 @@ Notes:
 
 ### Residual risks (accepted)
 
-- **TOCTOU on the shared `/tmp` fallback.** The symlink/ownership checks and the subsequent write are separate path lookups. Whoever first creates the `/tmp/carapace` subtree owns it and can theoretically race a rename between a victim's check and write. Under `$XDG_RUNTIME_DIR` (mode 700, root-owned parents) this window does not exist. POSIX shell has no `O_NOFOLLOW`-style redirect, so this is best-effort by construction.
-- **First-comer on `/tmp`.** Once one user owns `/tmp/carapace`, other users' `mkdir -p` inside it fails their ownership checks and they simply get no state (graceful degradation), unless an administrator pre-creates a shared, appropriately-permissioned scope.
+- **Same-user races within the base.** The runtime base must be owned by the current user, so other local users cannot plant or redirect anything; the symlink/ownership checks and the subsequent write race only with the user's own processes (concurrent completions of the same user), which is not a security boundary.
 - **PID reuse.** A recycled PID within the TTL window may collide with a dead shell's directory; the new shell rewrites the files anyway, so the impact is limited to briefly inheriting old content. There is also a small race where a pruning process decides staleness just before a recycling shell recreates the directory; the shell simply recreates it on the next completion.
 - **Intermediate directory modes.** `mkdir -m 700 -p` applies the mode only to the leaf; the `carapace`, `carapace/state`, and `<uid>` intermediates inherit the umask (typically 0755), so other local users can list open shells' PIDs on the shared `/tmp` fallback. State file content stays protected by the 700 leaf; the nushell fragment explicitly `chmod 700`s its leaf because its `mkdir` has no mode flag.
 - **Async pruning is best-effort.** `Prune` runs in a fire-and-forget goroutine (`complete.go`) and a very fast completion process may exit before it finishes; the next completion retries. This keeps the completion latency unaffected.

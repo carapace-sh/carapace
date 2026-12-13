@@ -93,6 +93,7 @@ func TestRoot(t *testing.T) {
 					"interspersed", "interspersed example",
 					"multiparts", "multiparts example",
 					"special", "",
+					"state", "state example",
 					"subcommand", "subcommand example",
 				).Tag("other commands"),
 			).ToA())

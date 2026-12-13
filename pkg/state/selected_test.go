@@ -1,6 +1,7 @@
 package state
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -42,6 +43,31 @@ func TestSelectedAllLimitedShell(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(items) != 1 || items[0] != Builtins {
+		t.Fatalf("got %v", items)
+	}
+}
+
+func TestSelectedAllExcludesExpensive(t *testing.T) {
+	t.Setenv(env.CARAPACE_STATE, "all")
+	items, err := Selected("fish")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(items, Aliases) {
+		t.Fatalf("expensive item included in all: %v", items)
+	}
+	if len(items) != 4 {
+		t.Fatalf("got %v", items)
+	}
+}
+
+func TestSelectedExplicitExpensive(t *testing.T) {
+	t.Setenv(env.CARAPACE_STATE, "aliases")
+	items, err := Selected("fish")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0] != Aliases {
 		t.Fatalf("got %v", items)
 	}
 }

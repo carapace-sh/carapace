@@ -24,6 +24,8 @@ Some state cannot be passed through the environment: the zsh `hash -d` table (na
 
 `CARAPACE_STATE` gates the state mechanism at snippet-generation time: unset or empty selects nothing (no state block is generated at all), `all` selects every item the shell provides, otherwise a comma-separated list of item names with unknown names failing generation. `state.Selected(shell)` expands the variable and `state.SetupSelected(shell)` returns the fragment, or an empty one when nothing is selected or no base exists. Every shell snippet writes exactly the selected items and passes `CARAPACE_SHELL_STATE` to its carapace invocation only when the block is present; the state directory is shared per shell process, so the items are available to every integration running in that session.
 
+`all` excludes items whose producers are expensive on a shell (fish aliases, where the `alias` builtin re-renders every function definition; ~50ms per completion with a large session, see BenchmarkFragment); those remain selectable through an explicit list.
+
 ## State Items
 
 Standard state items are defined as file name constants in `pkg/state/item.go` (`state.NamedDirectories`, `state.Aliases`, `state.Builtins`, `state.Functions`, `state.Jobs`, `state.Variables`). The per-shell producer statements writing them are held in `pkg/state/snippet.go` (`shellProducers`); `state.Setup(shell, items...)` fails for unsupported (shell, item) combinations, so the catalog is enforceable. Clients select the items they want; custom items go through `state.Snippet(shell, content)`. Producers reference the fragment's path variable and write names-only data.

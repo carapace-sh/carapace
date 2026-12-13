@@ -3,6 +3,7 @@ package state
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/carapace-sh/carapace/internal/env"
@@ -10,6 +11,13 @@ import (
 
 // catalog lists the standard state items in order.
 var catalog = []string{NamedDirectories, Aliases, Builtins, Functions, Jobs, Variables}
+
+// allExclusions lists state items left out of the "all" selection per
+// shell because their producers are expensive; they remain selectable
+// through an explicit list.
+var allExclusions = map[string][]string{
+	"fish": {Aliases},
+}
 
 // Selected returns the state items selected by CARAPACE_STATE for the
 // given shell: unset or empty selects none, "all" selects every item
@@ -24,10 +32,18 @@ func Selected(shell string) ([]string, error) {
 	producers := shellProducers[shell]
 	items := make([]string, 0, len(catalog))
 	if value == "all" {
+		var excluded []string
+		if exclusions, ok := allExclusions[shell]; ok {
+			excluded = exclusions
+		}
 		for _, name := range catalog {
-			if _, ok := producers[name]; ok {
-				items = append(items, name)
+			if _, ok := producers[name]; !ok {
+				continue
 			}
+			if slices.Contains(excluded, name) {
+				continue
+			}
+			items = append(items, name)
 		}
 		return items, nil
 	}

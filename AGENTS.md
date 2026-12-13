@@ -82,7 +82,6 @@ cobra command invoked with _carapace subcommand
   command.go                _carapace hidden subcommand + spec/style subcommands
   compat.go                 Cobra bridge: registerValidArgsFunction, registerFlagCompletion
   defaultActions.go         ActionValues, ActionFiles, ActionDirectories, ActionCommands, etc.
-  stateActions.go           ActionShellAliases, ActionShellBuiltins, ActionShellFunctions, ActionShellJobSpecs, ActionShellVariables (shell state items)
   internalActions.go        ActionCallback, ActionExecCommand, ActionImport, ActionMessage
   diff.go                   Diff() action
   log.go                    LOG (conditional logging)
@@ -114,6 +113,7 @@ cobra command invoked with _carapace subcommand
   match/                    Prefix matching (CARAPACE_MATCH env)
   assert/                   Test assertions with myers diff
   cache/ /key/              Cache key types
+  actions/shell/            Completion actions for shell state items (aliases, builtins, functions, jobs, variables)
   condition/                Conditional completion helpers
   ps/                       Shell detection from process tree
   execlog/                  exec.Command wrapper with logging

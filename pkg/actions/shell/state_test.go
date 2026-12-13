@@ -1,4 +1,4 @@
-package carapace
+package shell
 
 import (
 	"os"

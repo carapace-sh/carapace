@@ -6,9 +6,20 @@ import (
 	"strings"
 
 	shlex "github.com/carapace-sh/carapace-shlex/v2"
+	cstate "github.com/carapace-sh/carapace/pkg/state"
 	"github.com/carapace-sh/carapace/pkg/uid"
 	"github.com/spf13/cobra"
 )
+
+// stateFragment returns the state fragment selected by CARAPACE_STATE
+// and the environment assignment passing it to the invocation.
+func stateFragment() (string, string) {
+	fragment, err := cstate.SetupSelected("fish")
+	if err != nil || fragment == "" {
+		return "", ""
+	}
+	return cstate.Indent(strings.TrimRight(fragment, "\n"), "  ") + "\n", ` CARAPACE_SHELL_STATE="$_carapace_state"`
+}
 
 // Snippet creates the fish completion script.
 func Snippet(cmd *cobra.Command) string {
@@ -17,6 +28,7 @@ func Snippet(cmd *cobra.Command) string {
 
 // SnippetMulti creates a multi-completer fish completion script.
 func SnippetMulti(names []string, defaultName string, snippetFuncs string) string {
+	fragment, stateEnv := stateFragment()
 	complete := make([]string, 0, len(names)*2)
 	for _, name := range names {
 		quoted := shlex.Quote(name, shlex.Fish)
@@ -26,11 +38,11 @@ func SnippetMulti(names []string, defaultName string, snippetFuncs string) strin
 		)
 	}
 	return fmt.Sprintf(`%[4]vfunction _%[1]v_completer
-  CARAPACE_COMPLINE="$(commandline -cp)" %[2]v $argv[1] _carapace fish 2>/dev/null
+%[5]v  CARAPACE_COMPLINE="$(commandline -cp)"%[6]v %[2]v $argv[1] _carapace fish 2>/dev/null
 end
 
 %v
-`, defaultName, shlex.Quote(uid.Executable(), shlex.Fish), strings.Join(complete, "\n"), snippetFuncs)
+`, defaultName, shlex.Quote(uid.Executable(), shlex.Fish), strings.Join(complete, "\n"), snippetFuncs, fragment, stateEnv)
 }
 
 // SnippetSingle creates a single-command fish completion script.
@@ -38,6 +50,7 @@ end
 // (for multi-completer subcommands). When false, the executable is invoked
 // without an explicit command (standalone mode).
 func SnippetSingle(command string, explicitCommand bool) string {
+	fragment, stateEnv := stateFragment()
 
 	invocation := fmt.Sprintf("%v _carapace fish", shlex.Quote(uid.Executable(), shlex.Fish))
 	if explicitCommand {
@@ -45,10 +58,10 @@ func SnippetSingle(command string, explicitCommand bool) string {
 	}
 
 	return fmt.Sprintf(`function _%[1]v_completion
-  CARAPACE_COMPLINE="$(commandline -cp)" %[2]v 2>/dev/null
+%[5]v  CARAPACE_COMPLINE="$(commandline -cp)"%[6]v %[2]v 2>/dev/null
 end
 
 complete -e %[3]v
 complete -c %[4]v -f -a '(_%[1]v_completion)' -r
-`, command, invocation, shlex.Quote(command, shlex.Fish), shlex.Quote(command, shlex.Fish))
+`, command, invocation, shlex.Quote(command, shlex.Fish), shlex.Quote(command, shlex.Fish), fragment, stateEnv)
 }

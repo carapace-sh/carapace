@@ -9,6 +9,11 @@ function _example-multi_completer {
   local _carapace_state="/run/user/1000/carapace/state/$(id -u)/$$"
   if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; then
     hash -d > "$_carapace_state/hashdirs" 2>/dev/null
+    print -l ${(k)aliases} > "$_carapace_state/aliases"
+    print -roC1 -- ${(k)builtins} > "$_carapace_state/builtins"
+    print -l ${(ok)functions} > "$_carapace_state/functions"
+    print -l ${${(k)jobtexts}/#/%} > "$_carapace_state/jobs"
+    print -l ${(ok)parameters} > "$_carapace_state/variables"
   fi
   lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_SHELL_STATE="${_carapace_state}" example-multi "${command}" _carapace zsh 2>/dev/null)"
 

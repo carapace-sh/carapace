@@ -7,9 +7,21 @@ import (
 	"strings"
 
 	shlex "github.com/carapace-sh/carapace-shlex/v2"
+	cstate "github.com/carapace-sh/carapace/pkg/state"
 	"github.com/carapace-sh/carapace/pkg/uid"
 	"github.com/spf13/cobra"
 )
+
+// stateCall returns the state fragment (with its required imports)
+// selected by CARAPACE_STATE and the carapace call wrapped into its
+// environment when present.
+func stateCall(call string) (string, string) {
+	fragment, err := cstate.SetupSelected("elvish")
+	if err != nil || fragment == "" {
+		return "", call
+	}
+	return "use path\nuse os\n" + fragment, fmt.Sprintf("with [E:CARAPACE_SHELL_STATE = $carapace-state] { %v }", call)
+}
 
 // Snippet creates the elvish completion script.
 func Snippet(cmd *cobra.Command) string {
@@ -26,9 +38,11 @@ func SnippetMulti(names []string, defaultName string, snippetFuncs string) strin
 	if runtime.GOOS == "windows" {
 		windowsSnippet = "\n    set edit:completion:arg-completer[$c.exe] = $edit:completion:arg-completer[$c]\n"
 	}
-	return fmt.Sprintf(`%[5]vput %[3]v | each {|c|
+	call := fmt.Sprintf("%v $c _carapace elvish (all $arg)", shlex.Quote(uid.Executable(), shlex.Elvish))
+	fragment, call := stateCall(call)
+	return fmt.Sprintf(`%[5]v%[6]vput %[3]v | each {|c|
     set edit:completion:arg-completer[$c] = {|@arg|
-        %[2]v $c _carapace elvish (all $arg) | from-json | each {|completion|
+        %[2]v | from-json | each {|completion|
     		put $completion[Messages] | all (one) | each {|m|
     			edit:notify (styled "error: " red)$m
     		}
@@ -45,7 +59,7 @@ func SnippetMulti(names []string, defaultName string, snippetFuncs string) strin
         }
     }%[4]v
 }
-`, defaultName, shlex.Quote(uid.Executable(), shlex.Elvish), strings.Join(quoted, " "), windowsSnippet, snippetFuncs)
+`, defaultName, call, strings.Join(quoted, " "), windowsSnippet, snippetFuncs, fragment)
 }
 
 // SnippetSingle creates a single-command elvish completion script.
@@ -53,8 +67,8 @@ func SnippetMulti(names []string, defaultName string, snippetFuncs string) strin
 // (for multi-completer subcommands). When false, the executable is invoked
 // without an explicit command (standalone mode).
 func SnippetSingle(command string, explicitCommand bool) string {
-
 	invocation := fmt.Sprintf("%v _carapace elvish (all $arg)", shlex.Quote(uid.Executable(), shlex.Elvish))
+	fragment, invocation := stateCall(invocation)
 	if explicitCommand {
 		invocation = fmt.Sprintf("%v %v _carapace elvish (all $arg)", shlex.Quote(uid.Executable(), shlex.Elvish), shlex.Quote(command, shlex.Elvish))
 	}
@@ -64,7 +78,7 @@ func SnippetSingle(command string, explicitCommand bool) string {
 		windowsSnippet = fmt.Sprintf("\nset edit:completion:arg-completer[%v.exe] = $edit:completion:arg-completer[%v]\n", shlex.Quote(command+".exe", shlex.Elvish), shlex.Quote(command, shlex.Elvish))
 	}
 
-	return fmt.Sprintf(`set edit:completion:arg-completer[%[1]v] = {|@arg|
+	return fmt.Sprintf(`%[4]vset edit:completion:arg-completer[%[1]v] = {|@arg|
     %[2]v | from-json | each {|completion|
 		put $completion[Messages] | all (one) | each {|m|
 			edit:notify (styled "error: " red)$m
@@ -81,5 +95,5 @@ func SnippetSingle(command string, explicitCommand bool) string {
 		}
     }
 }%[3]v
-`, shlex.Quote(command, shlex.Elvish), invocation, windowsSnippet)
+`, shlex.Quote(command, shlex.Elvish), invocation, windowsSnippet, fragment)
 }

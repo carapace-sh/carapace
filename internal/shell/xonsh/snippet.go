@@ -5,9 +5,20 @@ import (
 	"strings"
 
 	shlex "github.com/carapace-sh/carapace-shlex/v2"
+	cstate "github.com/carapace-sh/carapace/pkg/state"
 	"github.com/carapace-sh/carapace/pkg/uid"
 	"github.com/spf13/cobra"
 )
+
+// stateKwargs returns the state fragment selected by CARAPACE_STATE
+// and the keyword argument passing it to the invocation.
+func stateKwargs() (string, string) {
+	fragment, err := cstate.SetupSelected("xonsh")
+	if err != nil || fragment == "" {
+		return "", ""
+	}
+	return fragment, ", CARAPACE_SHELL_STATE=carapace_state"
+}
 
 // Snippet creates the xonsh completion script.
 func Snippet(cmd *cobra.Command) string {
@@ -16,11 +27,12 @@ func Snippet(cmd *cobra.Command) string {
 
 // SnippetMulti creates a multi-completer xonsh completion script.
 func SnippetMulti(names []string, defaultName string, snippetFuncs string) string {
+	fragment, stateKwarg := stateKwargs()
 	complete := make([]string, 0, len(names))
 	for _, name := range names {
 		complete = append(complete, fmt.Sprintf("'%v'", shlex.Escape(name, shlex.Xonsh)))
 	}
-	return fmt.Sprintf(`%[5]vfrom xonsh.completers.completer import add_one_completer
+	return fmt.Sprintf(`%[5]v%[7]vfrom xonsh.completers.completer import add_one_completer
 from xonsh.completers.tools import contextual_command_completer
 
 @contextual_command_completer
@@ -34,7 +46,7 @@ def _%[1]v_completer(context):
 
     output, _ = sub_proc_get_output(
         '%[2]v', context.command, '_carapace', 'xonsh',
-        CARAPACE_COMPLINE=context.words_before_cursor + " " + context.raw_prefix,
+        CARAPACE_COMPLINE=context.words_before_cursor + " " + context.raw_prefix%[6]v,
     )
 
     try:
@@ -46,7 +58,7 @@ def _%[1]v_completer(context):
     return result
 
 add_one_completer('%[1]v', _%[1]v_completer, 'start')
-`, strings.ReplaceAll(defaultName, "-", "__"), shlex.Escape(uid.Executable(), shlex.Xonsh), strings.Join(complete, ", "), "", snippetFuncs)
+`, strings.ReplaceAll(defaultName, "-", "__"), shlex.Escape(uid.Executable(), shlex.Xonsh), strings.Join(complete, ", "), "", snippetFuncs, stateKwarg, fragment)
 }
 
 // SnippetSingle creates a single-command xonsh completion script.
@@ -54,7 +66,7 @@ add_one_completer('%[1]v', _%[1]v_completer, 'start')
 // (for multi-completer subcommands). When false, the executable is invoked
 // without an explicit command (standalone mode).
 func SnippetSingle(command string, explicitCommand bool) string {
-
+	fragment, stateKwarg := stateKwargs()
 	functionName := strings.ReplaceAll(command, "-", "__")
 
 	invocation := fmt.Sprintf("'%v', '_carapace', 'xonsh'", shlex.Escape(uid.Executable(), shlex.Xonsh))
@@ -62,7 +74,7 @@ func SnippetSingle(command string, explicitCommand bool) string {
 		invocation = fmt.Sprintf("'%v', '%v', '_carapace', 'xonsh'", shlex.Escape(uid.Executable(), shlex.Xonsh), shlex.Escape(command, shlex.Xonsh))
 	}
 
-	return fmt.Sprintf(`from xonsh.completers.completer import add_one_completer
+	return fmt.Sprintf(`%vfrom xonsh.completers.completer import add_one_completer
 from xonsh.completers.tools import contextual_command_completer
 
 @contextual_command_completer
@@ -74,7 +86,7 @@ def _%v_completer(context):
     
         output, _ = sub_proc_get_output(
             %v,
-            CARAPACE_COMPLINE=context.words_before_cursor + " " + context.raw_prefix,
+            CARAPACE_COMPLINE=context.words_before_cursor + " " + context.raw_prefix%v,
         )
 
         try:
@@ -86,5 +98,5 @@ def _%v_completer(context):
         return result
 
 add_one_completer('%v', _%v_completer, 'start')
-`, functionName, command, shlex.Escape(command, shlex.Xonsh), invocation, command, functionName)
+`, fragment, functionName, command, shlex.Escape(command, shlex.Xonsh), invocation, stateKwarg, command, functionName)
 }

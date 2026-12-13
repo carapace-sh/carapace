@@ -1,4 +1,4 @@
-package shellstate
+package carapace
 
 import (
 	"os"

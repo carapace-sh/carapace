@@ -82,6 +82,7 @@ cobra command invoked with _carapace subcommand
   command.go                _carapace hidden subcommand + spec/style subcommands
   compat.go                 Cobra bridge: registerValidArgsFunction, registerFlagCompletion
   defaultActions.go         ActionValues, ActionFiles, ActionDirectories, ActionCommands, etc.
+  shellActions.go           ActionAliases, ActionBuiltins, ActionFunctions, ActionJobSpecs, ActionVariables (shell state items)
   internalActions.go        ActionCallback, ActionExecCommand, ActionImport, ActionMessage
   diff.go                   Diff() action
   log.go                    LOG (conditional logging)
@@ -119,7 +120,6 @@ cobra command invoked with _carapace subcommand
   util/                     HasVolumePrefix, etc.
   x/                        Cross-package hooks (ClearStorage, Complete)
   xdg/                      XDG directory resolution
-  shellstate/               Completion actions for shell state items
   state/                    Shell state directory (CARAPACE_SHELL_STATE: Base, Setup, Selected, Value, Prune)
   traverse/                 Context type for external traverse callbacks
 

@@ -7,7 +7,8 @@ Reference for carapace's shell state directory mechanism — the `CARAPACE_SHELL
 | File | Purpose |
 |------|---------|
 | `pkg/state/state.go` | `Value` reader, `Prune` cleanup, guards |
-| `pkg/state/snippet.go` | Per-dialect setup fragments (`state.Snippet(shell, content)`) |
+| `pkg/state/item.go` | `Item` type and the standard state item catalog |
+| `pkg/state/snippet.go` | Per-dialect setup fragments (`state.Setup(shell, items...)`, `state.Snippet(shell, content)`) |
 | `pkg/state/owned_unix.go` | `ownedByCurrentUser` (unix, real uid check) |
 | `pkg/state/owned_other.go` | `ownedByCurrentUser` (always false — state is unix-only) |
 | `internal/shell/zsh/snippet.go` | Inline zsh state setup + `hashdirs` writer |
@@ -15,6 +16,10 @@ Reference for carapace's shell state directory mechanism — the `CARAPACE_SHELL
 ## Why State Files Exist
 
 Some state cannot be passed through the environment: the zsh `hash -d` table (named directories) can exceed `MAX_ARG_STRLEN` (128 KiB), making `execve` fail with E2BIG and breaking every completion (#1361). Instead the shell writes the table to a state file and passes only the directory path. Companion projects (carapace-bin) use the same layout for builtin state.
+
+## State Items
+
+Standard state items are defined as file name constants in `pkg/state/item.go` (`state.NamedDirectories`, `state.Aliases`, `state.Builtins`, `state.Functions`, `state.Jobs`, `state.Variables`). The per-shell producer statements writing them are held in `pkg/state/snippet.go` (`shellProducers`); `state.Setup(shell, items...)` fails for unsupported (shell, item) combinations, so the catalog is enforceable. Clients select the items they want; custom items go through `state.Snippet(shell, content)`. Producers reference the fragment's path variable and write names-only data.
 
 ## Layout
 
@@ -54,7 +59,7 @@ The state directory travels through the environment (`CARAPACE_SHELL_STATE`), so
 
 ### Shell side — writes (snippet fragments)
 
-`state.Snippet(shell, content)` splices the dialect-specific setup around `content` (the state-file writing code, which runs *only* when the checks pass). All dialects resolve the runtime dir themselves, `mkdir` the per-pid directory, and then verify before use:
+`state.Setup(shell, items...)` splices the dialect-specific setup around the producer statements of the requested state items (which run *only* when the checks pass); `state.Snippet(shell, content)` is the underlying free-form variant. All dialects resolve the runtime dir themselves, `mkdir` the per-pid directory, and then verify before use:
 
 | Dialect | runtime-dir resolution | symlink checks (`carapace`, `carapace/state`, scope, state) | ownership checks (scope, state) | failure behavior |
 |---------|------------------------|--------------------------------|--------------------------------|------------------|
@@ -70,7 +75,7 @@ Notes:
 - **The fish fragment must use `set --export`, not `set --local --export`.** Inside an `if` block (where the fragment runs), `--local` confines the variable to the block scope and the export never reaches child processes. Plain `--export` is visible to children and does not leak after the enclosing function returns. Sourcing the fragment (`source`) also breaks `--local` semantics — the fragment is meant to be inlined into a function.
 - **The xonsh fragment imports `os` itself**; it cannot rely on the consumer's context.
 - **Failure clears the path variable, not just the environment variable.** A command-line assignment like `CARAPACE_SHELL_STATE="${state_dir}"` applies to the child regardless of an enclosing `unset`, so consumers that pass the path explicitly (as the zsh snippets do) must read a *variable* that the fragment cleared on failure — unsetting only `CARAPACE_SHELL_STATE` is dead code in that pattern.
-- The zsh snippets (`internal/shell/zsh/snippet.go`) embed the shared POSIX fragment from `state.Snippet` (spliced with the `hash -d` write as content) instead of maintaining their own copy, so guard changes cannot drift between them.
+- The zsh snippets (`internal/shell/zsh/snippet.go`) embed the shared POSIX fragment from `state.Setup("zsh", state.NamedDirectories)` (with the `hash -d` producer) instead of maintaining their own copy, so guard changes cannot drift between them.
 - Nushell's `mkdir` has no mode flag, so the fragment `chmod 700`s the state directory after creating it; the ownership check uses `ls -l` with an `id -un` user comparison because GNU `stat -c` does not exist on macOS/BSD.
 - The elvish fragment requires the consumer to `use path` and `use os` (elvish only allows `use` at the top level of a module, so the fragment cannot emit them).
 

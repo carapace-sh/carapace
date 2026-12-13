@@ -153,7 +153,7 @@ The state directory is a fixed per-pid target (`carapace/state/<uid>/<pid>`) ben
 
 Stale directories of dead shells are pruned by the Go side once more than 16 sibling directories accumulate within the same user scope: only directories that follow the expected layout with real (non-symlink) scope components, parse as numeric names, are owned by the current user, contain nothing but regular state files within the size cap, and have not been updated for 15 minutes are removed. A shell that loses its directory simply recreates it on the next completion; between prunes, the operating system reclaims the tmpfs at logout anyway.
 
-The scope is always a per-user directory below a `carapace` root (`carapace/state/<uid>`), defined by `state.Scope`. Companion snippets that follow the same layout (carapace-bin writes builtin state under the same scope) are pruned by the same mechanism when their own completions run, as they set `CARAPACE_SHELL_STATE` to their scope and rewrite their files on every completion; the per-shell setup fragment they need is provided by `state.Snippet(shell)`.
+The scope is always a per-user directory below a `carapace` root (`carapace/state/<uid>`), defined by `state.Scope`. Companion snippets that follow the same layout (carapace-bin writes builtin state under the same scope) are pruned by the same mechanism when their own completions run, as they set `CARAPACE_SHELL_STATE` to their scope and rewrite their files on every completion; the per-shell setup fragment they need is provided by `state.Setup(shell, items...)`.
 
 **3. Invoke the completer with the command line as environment variable**
 

@@ -15,12 +15,17 @@ import (
 // hash -d table to the hashdirs state file, sharing the guarded setup
 // with the pkg/state snippet fragments.
 var stateFragment = func() string {
-	fragment, err := cstate.Snippet("zsh", `hash -d > "$_carapace_state/hashdirs" 2>/dev/null`)
+	fragment, err := cstate.Setup("zsh", cstate.NamedDirectories)
 	if err != nil {
 		return ""
 	}
-	return strings.ReplaceAll("  "+strings.TrimRight(fragment, "\n"), "\n", "\n  ")
+	return indent(strings.TrimRight(fragment, "\n"), "  ")
 }()
+
+// indent prefixes every line including the first with the given prefix.
+func indent(script, prefix string) string {
+	return prefix + strings.ReplaceAll(script, "\n", "\n"+prefix)
+}
 
 // Snippet creates the zsh completion script.
 func Snippet(cmd *cobra.Command) string {

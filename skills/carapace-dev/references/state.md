@@ -7,7 +7,9 @@ Reference for carapace's shell state directory mechanism — the `CARAPACE_SHELL
 | File | Purpose |
 |------|---------|
 | `pkg/state/state.go` | `Value` reader, `Prune` cleanup, guards |
-| `pkg/state/item.go` | `Item` type and the standard state item catalog |
+| `pkg/state/item.go` | Standard state item name constants |
+| `pkg/state/selected.go` | `Selected` / `SetupSelected` — `CARAPACE_STATE` selection |
+| `pkg/shellstate/` | Completion actions reading the state items (aliases, builtins, functions, jobs, variables) |
 | `pkg/state/base.go` | `Base` runtime-base validation at generation time, per-dialect escaping |
 | `pkg/state/snippet.go` | Per-dialect setup fragments (`state.Setup(shell, items...)`, `state.Snippet(shell, content)`) |
 | `pkg/state/owned_unix.go` | `ownedByCurrentUser` (unix, real uid check) |
@@ -17,6 +19,10 @@ Reference for carapace's shell state directory mechanism — the `CARAPACE_SHELL
 ## Why State Files Exist
 
 Some state cannot be passed through the environment: the zsh `hash -d` table (named directories) can exceed `MAX_ARG_STRLEN` (128 KiB), making `execve` fail with E2BIG and breaking every completion (#1361). Instead the shell writes the table to a state file and passes only the directory path. Companion projects (carapace-bin) use the same layout for builtin state.
+
+## Selection
+
+`CARAPACE_STATE` gates the state mechanism at snippet-generation time: unset or empty selects nothing (no state block is generated at all), `all` selects every item the shell provides, otherwise a comma-separated list of item names with unknown names failing generation. `state.Selected(shell)` expands the variable and `state.SetupSelected(shell)` returns the fragment, or an empty one when nothing is selected or no base exists. Each generator writes only the items it consumes; the core zsh snippet writes `hashdirs` when it is selected, the carapace-bin generators write the selected capture items.
 
 ## State Items
 

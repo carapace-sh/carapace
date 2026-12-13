@@ -3,6 +3,7 @@ package zsh
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	shlex "github.com/carapace-sh/carapace-shlex/v2"
@@ -15,6 +16,10 @@ import (
 // hash -d table to the hashdirs state file, sharing the guarded setup
 // with the pkg/state snippet fragments.
 func stateFragment() string {
+	items, err := cstate.Selected("zsh")
+	if err != nil || !slices.Contains(items, cstate.NamedDirectories) {
+		return ""
+	}
 	fragment, err := cstate.Setup("zsh", cstate.NamedDirectories)
 	if err != nil {
 		return ""

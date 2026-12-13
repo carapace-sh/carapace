@@ -1,0 +1,60 @@
+package state
+
+import (
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/carapace-sh/carapace/internal/env"
+)
+
+// catalog lists the standard state items in order.
+var catalog = []string{NamedDirectories, Aliases, Builtins, Functions, Jobs, Variables}
+
+// Selected returns the state items selected by CARAPACE_STATE for the
+// given shell: unset or empty selects none, "all" selects every item
+// the shell provides, otherwise a comma-separated list of item names;
+// unknown names error. The returned items can be passed to Setup.
+func Selected(shell string) ([]string, error) {
+	value := os.Getenv(env.CARAPACE_STATE)
+	if strings.TrimSpace(value) == "" {
+		return nil, nil
+	}
+
+	producers := shellProducers[shell]
+	items := make([]string, 0, len(catalog))
+	if value == "all" {
+		for _, name := range catalog {
+			if _, ok := producers[name]; ok {
+				items = append(items, name)
+			}
+		}
+		return items, nil
+	}
+	for _, name := range strings.Split(value, ",") {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			return nil, fmt.Errorf("empty state item in %v", env.CARAPACE_STATE)
+		}
+		if _, ok := producers[name]; !ok {
+			return nil, fmt.Errorf("shell %v does not provide state item %q", shell, name)
+		}
+		items = append(items, name)
+	}
+	return items, nil
+}
+
+// SetupSelected returns the state fragment for the state items
+// selected by CARAPACE_STATE (see Selected). An empty fragment is
+// returned when no validated base exists or nothing is selected, so
+// consumers omit the state block entirely.
+func SetupSelected(shell string) (string, error) {
+	items, err := Selected(shell)
+	if err != nil {
+		return "", err
+	}
+	if len(items) == 0 {
+		return "", nil
+	}
+	return Setup(shell, items...)
+}

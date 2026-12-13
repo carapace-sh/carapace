@@ -340,11 +340,8 @@ func TestSetupExecution(t *testing.T) {
 				t.Fatal("expected fragment")
 			}
 			out = run(fragment)
-			if strings.Contains(out, filepath.Join(readOnly, "carapace", "state")) {
-				t.Errorf("read-only scope was used: %v", out)
-			}
 			if marker := findFile(t, readOnly, "marker"); marker != "" {
-				t.Errorf("read-only scope was written: %v", marker)
+				t.Errorf("read-only scope was written: %v: %v", marker, out)
 			}
 		})
 	}

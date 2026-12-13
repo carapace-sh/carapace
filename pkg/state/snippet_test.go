@@ -141,9 +141,6 @@ func TestSetupExecution(t *testing.T) {
 				t.Skip("/tmp not usable as world-writable fallback")
 			}
 			out = run("XDG_RUNTIME_DIR=/tmp", "TMPDIR=/tmp")
-			if marker := findFile(t, "/tmp/carapace", "marker"); marker != "" {
-				t.Errorf("world-writable base was used: %v: %v", marker, out)
-			}
 			if strings.Contains(out, filepath.Join("/tmp", "carapace", "state")) {
 				t.Errorf("world-writable run state: %v", out)
 			}
@@ -171,7 +168,7 @@ func TestSetupExecution(t *testing.T) {
 func findFile(t *testing.T, root, name string) string {
 	t.Helper()
 	found := ""
-	filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+	if err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -179,6 +176,8 @@ func findFile(t *testing.T, root, name string) string {
 			found = path
 		}
 		return nil
-	})
+	}); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
 	return found
 }

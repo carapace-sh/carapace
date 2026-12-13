@@ -103,14 +103,15 @@ func TestSetupExecution(t *testing.T) {
 			}
 			script := dialect.wrapper(fragment)
 
-			run := func(base string) string {
+			run := func(env ...string) string {
 				t.Helper()
 				path := filepath.Join(t.TempDir(), "script")
 				if err := os.WriteFile(path, []byte(script), 0o600); err != nil {
 					t.Fatal(err)
 				}
 				cmd := exec.Command(binary, append(dialect.args, path)...)
-				cmd.Env = append(os.Environ(), "XDG_RUNTIME_DIR="+base, "CARAPACE_SHELL_STATE=preexisting")
+				cmd.Env = append(os.Environ(), "CARAPACE_SHELL_STATE=preexisting")
+				cmd.Env = append(cmd.Env, env...)
 				out, err := cmd.CombinedOutput()
 				if err != nil {
 					t.Fatalf("%v: %v", err, string(out))
@@ -119,12 +120,32 @@ func TestSetupExecution(t *testing.T) {
 			}
 
 			clean := t.TempDir()
-			out := run(clean)
+			out := run("XDG_RUNTIME_DIR=" + clean)
 			if findFile(t, clean, "marker") == "" {
 				t.Errorf("clean run did not write the state file: %v", out)
 			}
 			if !strings.Contains(out, filepath.Join(clean, "carapace", "state")) {
 				t.Errorf("clean run state: %v", out)
+			}
+
+			fallback := t.TempDir()
+			out = run("XDG_RUNTIME_DIR=", "TMPDIR="+fallback)
+			if findFile(t, fallback, "marker") == "" {
+				t.Errorf("fallback run did not write the state file: %v", out)
+			}
+			if !strings.Contains(out, filepath.Join(fallback, "carapace", "state")) {
+				t.Errorf("fallback run state: %v", out)
+			}
+
+			if tmp, err := os.Stat("/tmp"); err != nil || ownedByCurrentUser(tmp) {
+				t.Skip("/tmp not usable as world-writable fallback")
+			}
+			out = run("XDG_RUNTIME_DIR=/tmp", "TMPDIR=/tmp")
+			if marker := findFile(t, "/tmp/carapace", "marker"); marker != "" {
+				t.Errorf("world-writable base was used: %v: %v", marker, out)
+			}
+			if strings.Contains(out, filepath.Join("/tmp", "carapace", "state")) {
+				t.Errorf("world-writable run state: %v", out)
 			}
 
 			planted := t.TempDir()
@@ -134,7 +155,7 @@ func TestSetupExecution(t *testing.T) {
 			if err := os.Symlink(filepath.Join(planted, "elsewhere"), filepath.Join(planted, "carapace")); err != nil {
 				t.Skip(err)
 			}
-			out = run(planted)
+			out = run("XDG_RUNTIME_DIR=" + planted)
 			if marker := findFile(t, planted, "marker"); marker != "" {
 				t.Errorf("planted run wrote the state file: %v: %v", marker, out)
 			}

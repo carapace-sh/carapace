@@ -6,10 +6,15 @@ function _example-multi_completer {
   local IFS=$'\n'
   local lines
 
-  local _carapace_base="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
+  local _carapace_base=""
+  if [ -n "$XDG_RUNTIME_DIR" ] && [ ! -L "$XDG_RUNTIME_DIR" ] && [ -d "$XDG_RUNTIME_DIR" ] && [ -O "$XDG_RUNTIME_DIR" ]; then
+    _carapace_base="$XDG_RUNTIME_DIR"
+  elif [ -n "$TMPDIR" ] && [ ! -L "$TMPDIR" ] && [ -d "$TMPDIR" ] && [ -O "$TMPDIR" ]; then
+    _carapace_base="$TMPDIR"
+  fi
   local _carapace_scope="$_carapace_base/carapace/state/${UID:-$(id -u)}"
   local _carapace_state="$_carapace_scope/$$"
-  if mkdir -m 700 -p "$_carapace_state" 2>/dev/null && [ ! -L "$_carapace_state" ] && [ -O "$_carapace_state" ] && [ ! -L "$_carapace_scope" ] && [ -O "$_carapace_scope" ] && [ ! -L "$_carapace_base/carapace/state" ] && [ ! -L "$_carapace_base/carapace" ]; then
+  if [ -n "$_carapace_base" ] && mkdir -m 700 -p "$_carapace_state" 2>/dev/null && [ ! -L "$_carapace_state" ] && [ -O "$_carapace_state" ] && [ ! -L "$_carapace_scope" ] && [ -O "$_carapace_scope" ] && [ ! -L "$_carapace_base/carapace/state" ] && [ ! -L "$_carapace_base/carapace" ]; then
     export CARAPACE_SHELL_STATE="$_carapace_state"
     hash -d > "$_carapace_state/hashdirs" 2>/dev/null
   else

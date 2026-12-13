@@ -85,10 +85,15 @@ func splice(prefix, content, suffix, indent string) string {
 	return b.String()
 }
 
-var posixPrefix = fmt.Sprintf(`local _carapace_base="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
+var posixPrefix = fmt.Sprintf(`local _carapace_base=""
+if [ -n "$XDG_RUNTIME_DIR" ] && [ ! -L "$XDG_RUNTIME_DIR" ] && [ -d "$XDG_RUNTIME_DIR" ] && [ -O "$XDG_RUNTIME_DIR" ]; then
+  _carapace_base="$XDG_RUNTIME_DIR"
+elif [ -n "$TMPDIR" ] && [ ! -L "$TMPDIR" ] && [ -d "$TMPDIR" ] && [ -O "$TMPDIR" ]; then
+  _carapace_base="$TMPDIR"
+fi
 local _carapace_scope="$_carapace_base/%v/${UID:-$(id -u)}"
 local _carapace_state="$_carapace_scope/$$"
-if mkdir -m 700 -p "$_carapace_state" 2>/dev/null && [ ! -L "$_carapace_state" ] && [ -O "$_carapace_state" ] && [ ! -L "$_carapace_scope" ] && [ -O "$_carapace_scope" ] && [ ! -L "$_carapace_base/%v" ] && [ ! -L "$_carapace_base/carapace" ]; then
+if [ -n "$_carapace_base" ] && mkdir -m 700 -p "$_carapace_state" 2>/dev/null && [ ! -L "$_carapace_state" ] && [ -O "$_carapace_state" ] && [ ! -L "$_carapace_scope" ] && [ -O "$_carapace_scope" ] && [ ! -L "$_carapace_base/%v" ] && [ ! -L "$_carapace_base/carapace" ]; then
   export CARAPACE_SHELL_STATE="$_carapace_state"`, Scope, Scope)
 
 var posixSuffix = `else
@@ -99,12 +104,12 @@ fi`
 var fishPrefix = fmt.Sprintf(`set --local _carapace_base ""
 if set -q XDG_RUNTIME_DIR; and test -d "$XDG_RUNTIME_DIR"; and test -O "$XDG_RUNTIME_DIR"; and not test -L "$XDG_RUNTIME_DIR"
   set _carapace_base "$XDG_RUNTIME_DIR"
-else
-  set _carapace_base (set -q TMPDIR; and echo $TMPDIR; or echo /tmp)
+else if set -q TMPDIR; and test -d "$TMPDIR"; and test -O "$TMPDIR"; and not test -L "$TMPDIR"
+  set _carapace_base "$TMPDIR"
 end
 set --local _carapace_scope "$_carapace_base/%v/"(id -u)
-set --local _carapace_state "$_carapace_scope/"(string replace -r '.*\.' '' -- %%self)
-if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; and not test -L "$_carapace_state"; and test -O "$_carapace_state"; and not test -L "$_carapace_scope"; and test -O "$_carapace_scope"; and not test -L "$_carapace_base/%v"; and not test -L "$_carapace_base/carapace"
+set --local _carapace_state "$_carapace_scope/"$fish_pid
+if test -n "$_carapace_base"; and mkdir -m 700 -p "$_carapace_state" 2>/dev/null; and not test -L "$_carapace_state"; and test -O "$_carapace_state"; and not test -L "$_carapace_scope"; and test -O "$_carapace_scope"; and not test -L "$_carapace_base/%v"; and not test -L "$_carapace_base/carapace"
   set --export CARAPACE_SHELL_STATE "$_carapace_state"`, Scope, Scope)
 
 var fishSuffix = `else
@@ -112,33 +117,47 @@ var fishSuffix = `else
   set _carapace_state ""
 end`
 
-var nushellPrefix = `let carapace_base = (if (($env.XDG_RUNTIME_DIR? | default "") != "") and (($env.XDG_RUNTIME_DIR | path type) == "dir") {
+var nushellPrefix = `let carapace_user = (id -un | str trim)
+let carapace_base = (if (($env.XDG_RUNTIME_DIR? | default "") != "") and (($env.XDG_RUNTIME_DIR | path type) == "dir") and ((ls -l ($env.XDG_RUNTIME_DIR | path dirname) | where name == $env.XDG_RUNTIME_DIR | get 0?.user? | default "" | str trim) == $carapace_user) {
   $env.XDG_RUNTIME_DIR
+} else if (($env.TMPDIR? | default "") != "") and (($env.TMPDIR | path type) == "dir") and ((ls -l ($env.TMPDIR | path dirname) | where name == $env.TMPDIR | get 0?.user? | default "" | str trim) == $carapace_user) {
+  $env.TMPDIR
 } else {
-  ($env.TMPDIR? | default '/tmp')
+  ""
 })
-let carapace_user = (id -un | str trim)
 let carapace_scope = ($carapace_base | path join carapace state (id -u | into string))
 let carapace_state_new = ($carapace_scope | path join ($nu.pid | into string))
-let carapace_ok = (try {
-  mkdir $carapace_state_new
-  ^chmod 700 $carapace_state_new
-  ((($carapace_base | path join carapace) | path type) == "dir") and ((($carapace_base | path join carapace state) | path type) == "dir") and (($carapace_scope | path type) == "dir") and (($carapace_state_new | path type) == "dir") and ((ls -l $carapace_scope | where name == $carapace_state_new | get 0.user | str trim) == $carapace_user) and ((ls -l ($carapace_scope | path dirname) | where name == $carapace_scope | get 0.user | str trim) == $carapace_user)
-} catch { false })
+let carapace_ok = (if $carapace_base == "" {
+  false
+} else {
+  try {
+    mkdir $carapace_state_new
+    ^chmod 700 $carapace_state_new
+    ((($carapace_base | path join carapace) | path type) == "dir") and ((($carapace_base | path join carapace state) | path type) == "dir") and (($carapace_scope | path type) == "dir") and (($carapace_state_new | path type) == "dir") and ((ls -l $carapace_scope | where name == $carapace_state_new | get 0.user | str trim) == $carapace_user) and ((ls -l ($carapace_scope | path dirname) | where name == $carapace_scope | get 0.user | str trim) == $carapace_user)
+  } catch { false }
+})
 let carapace_state = (if $carapace_ok { $carapace_state_new } else { "" })
 if $carapace_ok {`
 
 var nushellSuffix = `}`
 
-var elvishPrefix = `var carapace-base = (if (and (has-env XDG_RUNTIME_DIR) (path:is-dir $E:XDG_RUNTIME_DIR)) { put $E:XDG_RUNTIME_DIR } else { put (if (has-env TMPDIR) { get-env TMPDIR } else { put /tmp }) })
-var carapace-uid = (num (id -u))
+var elvishPrefix = `var carapace-uid = (num (id -u))
+var carapace-base = ""
+if (and (has-env XDG_RUNTIME_DIR) (path:is-dir $E:XDG_RUNTIME_DIR) (== (os:stat $E:XDG_RUNTIME_DIR)[sys][uid] $carapace-uid)) {
+  set carapace-base = $E:XDG_RUNTIME_DIR
+}
+if (and (eq $carapace-base "") (has-env TMPDIR) (path:is-dir $E:TMPDIR) (== (os:stat $E:TMPDIR)[sys][uid] $carapace-uid)) {
+  set carapace-base = $E:TMPDIR
+}
 var carapace-scope = (path:join $carapace-base carapace state (to-string $carapace-uid))
 var carapace-state = (path:join $carapace-scope (to-string (num $pid)))
 var carapace-ok = $false
-try {
-  mkdir -p -m 700 $carapace-state 2>/dev/null
-  set carapace-ok = (and (path:is-dir (path:join $carapace-base carapace)) (path:is-dir (path:join $carapace-base carapace state)) (path:is-dir $carapace-scope) (path:is-dir $carapace-state) (== (os:stat $carapace-scope)[sys][uid] $carapace-uid) (== (os:stat $carapace-state)[sys][uid] $carapace-uid))
-} catch { }
+if (not-eq $carapace-base "") {
+  try {
+    mkdir -p -m 700 $carapace-state 2>/dev/null
+    set carapace-ok = (and (path:is-dir (path:join $carapace-base carapace)) (path:is-dir (path:join $carapace-base carapace state)) (path:is-dir $carapace-scope) (path:is-dir $carapace-state) (== (os:stat $carapace-scope)[sys][uid] $carapace-uid) (== (os:stat $carapace-state)[sys][uid] $carapace-uid))
+  } catch { }
+}
 if $carapace-ok {`
 
 var elvishSuffix = `} else {
@@ -146,16 +165,23 @@ var elvishSuffix = `} else {
 }`
 
 var xonshPrefix = fmt.Sprintf(`import os
-carapace_base = os.environ.get('XDG_RUNTIME_DIR') or __import__('tempfile').gettempdir()
+carapace_base = ""
+for candidate in [os.environ.get('XDG_RUNTIME_DIR'), os.environ.get('TMPDIR')]:
+    if candidate and not os.path.islink(candidate) and os.path.isdir(candidate) and os.stat(candidate).st_uid == os.getuid():
+        carapace_base = candidate
+        break
 carapace_scope = os.path.join(carapace_base, '%v', str(os.getuid()))
 carapace_state = os.path.join(carapace_scope, str(os.getpid()))
-carapace_ok = True
-try:
-    os.makedirs(carapace_state, mode=0o700, exist_ok=True)
-    if os.path.islink(os.path.join(carapace_base, '%v')) or os.path.islink(os.path.join(carapace_base, 'carapace')) or os.path.islink(carapace_scope) or os.path.islink(carapace_state) or os.stat(carapace_state).st_uid != os.getuid() or os.stat(carapace_scope).st_uid != os.getuid():
+carapace_ok = False
+if carapace_base:
+    try:
+        os.makedirs(carapace_state, mode=0o700, exist_ok=True)
+        if os.path.islink(os.path.join(carapace_base, '%v')) or os.path.islink(os.path.join(carapace_base, 'carapace')) or os.path.islink(carapace_scope) or os.path.islink(carapace_state) or os.stat(carapace_state).st_uid != os.getuid() or os.stat(carapace_scope).st_uid != os.getuid():
+            carapace_ok = False
+        else:
+            carapace_ok = True
+    except Exception:
         carapace_ok = False
-except Exception:
-    carapace_ok = False
 if carapace_ok:`, Scope, Scope)
 
 var xonshSuffix = `else:
@@ -171,7 +197,7 @@ var shellProducers = map[string]map[string]string{
 		Aliases:   `alias | sed 's/alias //' | sed 's/=.*//' > "$_carapace_state/aliases"`,
 		Builtins:  `compgen -b > "$_carapace_state/builtins"`,
 		Functions: `compgen -A function > "$_carapace_state/functions"`,
-		Jobs:      `jobs 2>/dev/null | while read -r line; do [[ $line =~ \[([0-9]+)\] ]] && echo "%%${BASH_REMATCH[1]}"; done > "$_carapace_state/jobs"`,
+		Jobs:      `jobs 2>/dev/null | while read -r line; do [[ $line =~ \[([0-9]+)\] ]] && echo "%${BASH_REMATCH[1]}"; done > "$_carapace_state/jobs"`,
 		Variables: `compgen -v > "$_carapace_state/variables"`,
 	},
 	"zsh": {
@@ -179,14 +205,14 @@ var shellProducers = map[string]map[string]string{
 		Aliases:          `print -l ${(k)aliases} > "$_carapace_state/aliases"`,
 		Builtins:         `print -roC1 -- ${(k)builtins} > "$_carapace_state/builtins"`,
 		Functions:        `print -l ${(ok)functions} > "$_carapace_state/functions"`,
-		Jobs:             `print -l ${${(k)jobtexts}/#/%%%%} > "$_carapace_state/jobs"`,
+		Jobs:             `print -l ${${(k)jobtexts}/#/%} > "$_carapace_state/jobs"`,
 		Variables:        `print -l ${(ok)parameters} > "$_carapace_state/variables"`,
 	},
 	"fish": {
 		Aliases:   `alias | string replace -r 'alias ' '' | string replace -r '=.*' '' > "$_carapace_state/aliases"`,
 		Builtins:  `builtin --names > "$_carapace_state/builtins"`,
 		Functions: `functions --all > "$_carapace_state/functions"`,
-		Jobs:      `jobs 2>/dev/null | string match -r '^\d+\s+\d+\s+(running|stopped|suspended|continued)' | string replace -r '^(\d+).*' '%%$1' > "$_carapace_state/jobs"`,
+		Jobs:      `jobs 2>/dev/null | string match -r '^\d+\s+\d+\s+(running|stopped|suspended|continued)' | string replace -r '^(\d+).*' '%$1' > "$_carapace_state/jobs"`,
 		Variables: `set --names > "$_carapace_state/variables"`,
 	},
 	"nushell": {

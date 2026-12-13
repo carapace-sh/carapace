@@ -95,10 +95,8 @@ function _example_completion {
   local lines
 
   local state_dir="<runtime base baked at generation>/carapace/state/${UID:-$(id -u)}/$$"
-  if mkdir -m 700 -p "${state_dir}" 2>/dev/null && [ ! -L "${state_dir}" ] && [ -O "${state_dir}" ]; then
+  if mkdir -m 700 -p "${state_dir}" 2>/dev/null; then
     hash -d > "${state_dir}/hashdirs" 2>/dev/null
-  else
-    state_dir=""
   fi
   lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_SHELL_STATE="${state_dir}" example _carapace zsh 2>/dev/null)"
 
@@ -136,16 +134,14 @@ Zsh provides `words` (all command-line words) and `CURRENT` (index of the word b
 
 ```zsh
 local state_dir="<runtime base baked at generation>/carapace/state/${UID:-$(id -u)}/$$"
-if mkdir -m 700 -p "${state_dir}" 2>/dev/null && [ ! -L "${state_dir}" ] && [ -O "${state_dir}" ]; then
+if mkdir -m 700 -p "${state_dir}" 2>/dev/null; then
   hash -d > "${state_dir}/hashdirs" 2>/dev/null
-else
-  state_dir=""
 fi
 ```
 
 Instead of passing the full `hash -d` table through the environment, the snippet writes it to a state file and passes only the directory path. A large named-directory table (e.g. every user's home directory from LDAP/sssd on Linux) exceeds `MAX_ARG_STRLEN` (128 KiB) and makes `execve` fail with E2BIG, breaking every completion (#1361). A directory path is always small, so completion degrades gracefully: when a check fails, the path variable is cleared, nothing is written, and the Go side skips named directory expansion.
 
-The state directory is a fixed per-pid target (`carapace/state/<uid>/<pid>`) beneath a runtime base that is validated once at snippet-generation time in Go (`state.Base()`): the first of `$XDG_RUNTIME_DIR` and `$TMPDIR` that is a real (non-symlinked) directory owned by the current user and not writable by group or others. A world-writable `/tmp` is refused and no state block is generated at all, so `mkdir -p` can never be steered into a directory another local user planted. The validated base is baked into the snippet; at completion time only `<uid>` and `<pid>` are resolved and the leaf directory is checked before the write. The remaining check-to-write race involves only the user's own processes and is documented in [state.md](state.md).
+The state directory is a fixed per-pid target (`carapace/state/<uid>/<pid>`) beneath a runtime base that is validated once at snippet-generation time in Go (`state.Base()`): the first of `$XDG_RUNTIME_DIR` and `$TMPDIR` that is a real (non-symlinked) directory owned by the current user and not writable by group or others. A world-writable `/tmp` is refused and no state block is generated at all, so `mkdir -p` can never be steered into a directory another local user planted. The validated base is baked into the snippet; at completion time only `<uid>` and `<pid>` are resolved, the state file write runs only when the directory was created, and the read side rejects the passed path otherwise. See [state.md](state.md).
 
 Stale directories of dead shells are pruned by the Go side once more than 16 sibling directories accumulate within the same user scope: only directories that follow the expected layout with real (non-symlink) scope components, parse as numeric names, are owned by the current user, contain nothing but regular state files within the size cap, and have not been updated for 15 minutes are removed. A shell that loses its directory simply recreates it on the next completion; between prunes, the operating system reclaims the tmpfs at logout anyway.
 

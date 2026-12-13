@@ -74,20 +74,20 @@ The runtime base is validated once at snippet-generation time by the same Go pri
 
 `state.Setup(shell, items...)` splices the dialect-specific setup around the producer statements of the requested state items (which run *only* when the checks pass); `state.Snippet(shell, content)` is the underlying free-form variant. All dialects start from the baked base, resolve only `<uid>` and `<pid>` at runtime, `mkdir` the per-pid directory, and verify the leaf before use:
 
-| Dialect | state path construction | leaf checks | failure behavior |
-|---------|------------------------|-------------|------------------|
-| bash, bash-ble, oil, zsh | `"<base>/carapace/state/$(id -u)/$$"` | `[ ! -L ]`, `[ -O ]` | path variable cleared, content skipped |
-| fish | `"<base>/carapace/state/"(id -u)"/"$fish_pid` | `not test -L`, `test -O` | path variable cleared, content skipped |
-| nushell | `path join` from the baked base, `$nu.pid` | `path type == "dir"` (reports `symlink` for links) | `$carapace_state` = `""`, content skipped |
-| elvish | `path:join` from the baked base, `$pid` | `path:is-dir` + `os:stat … [sys][uid]` | `$carapace-state` = `""`, content skipped |
-| xonsh | `os.path.join` from the baked base, `os.getpid()` | `os.path.islink` + `st_uid` | `carapace_state` = `''`, env var empty, content skipped |
+| Dialect | state path construction | content gating | failure behavior |
+|---------|------------------------|----------------|-------|
+| bash, bash-ble, oil, zsh | `"<base>/carapace/state/$(id -u)/$$"` | `mkdir -m 700 -p` success | content skipped, read side rejects the path |
+| fish | `"<base>/carapace/state/"(id -u)"/"$fish_pid` | `mkdir -m 700 -p` success | content skipped, read side rejects the path |
+| nushell | `path join` from the baked base, `$nu.pid`, `chmod 700` | `mkdir` + `chmod` success | content skipped, read side rejects the path |
+| elvish | `path:join` from the baked base, `$pid` | `mkdir -p -m 700` success | content skipped, read side rejects the path |
+| xonsh | `os.path.join` from the baked base, `os.getpid()` | `os.makedirs` success | content skipped, read side rejects the path |
 
 Notes:
 
-- **Only the leaf is checked at runtime.** The validated base cannot be planted below by other local users (no group/other write access), so scope and ancestor checks are gone; a leaf check guards against a pre-planted leaf within the user's own scope.
+- **The fragments guard nothing beyond directory creation.** A validated base confines planting below it to same-user processes, which are outside the threat model; whether the passed path is trustworthy is decided once, by the read side.
 - **The fish fragment uses `set --local` for its path variable.** The fragment is meant to be inlined into a function; sourcing it (`source`) would break `--local` semantics.
 - **The xonsh fragment imports `os` itself**; it cannot rely on the consumer's context.
-- **Failure clears the path variable.** A command-line assignment like `CARAPACE_SHELL_STATE="${state_dir}"` applies to the child regardless of an enclosing `unset`, so consumers must read a *variable* that the fragment cleared on failure rather than an environment variable.
+- **Failure passes the path unchanged and skips the content.** Content only runs when the directory was created; on failure the consumer still passes the path variable to the child and the read side (`Value`, `Prune`) rejects it, so completion degrades to no state.
 - The zsh snippets (`internal/shell/zsh/snippet.go`) embed the shared POSIX fragment from `state.Setup("zsh", state.NamedDirectories)` (with the `hash -d` producer) instead of maintaining their own copy, so guard changes cannot drift between them.
 - **The fragments never touch the environment.** Consumers pass `CARAPACE_SHELL_STATE` explicitly, reading the dialect's path variable (command-line assignment in the POSIX shells, `with-env` in nushell/elvish, the completer's environment map in xonsh). Pipe-based invocations pass it with `env CARAPACE_SHELL_STATE="$_carapace_state" xargs carapace …`; relying on a session-wide export pollutes the interactive shell and is not supported.
 - Nushell's `mkdir` has no mode flag, so the fragment `chmod 700`s the state directory after creating it.
@@ -95,7 +95,7 @@ Notes:
 
 ### Residual risks (accepted)
 
-- **Same-user races on the leaf.** Other local users cannot plant anything below a validated base; the leaf check and the subsequent write race only with the user's own processes (concurrent completions of the same user), which is not a security boundary.
+- **Same-user tampering is not guarded.** A same-user process could pre-plant a leaf symlink inside the scope before a completion writes; the fragments no longer check for it, since a validated base confines this to the user's own privilege and same-user compromise is outside the threat model.
 - **PID reuse.** A recycled PID within the TTL window may collide with a dead shell's directory; the new shell rewrites the files anyway, so the impact is limited to briefly inheriting old content. There is also a small race where a pruning process decides staleness just before a recycling shell recreates the directory; the shell simply recreates it on the next completion.
 - **Intermediate directory modes.** `mkdir -m 700 -p` applies the mode only to the leaf; the `carapace`, `carapace/state`, and `<uid>` intermediates inherit the umask (typically 0755), so other local users can list open shells' PIDs when the base itself is world-listable. State file content stays protected by the 700 leaf.
 - **Async pruning is best-effort.** `Prune` runs in a fire-and-forget goroutine (`complete.go`) and a very fast completion process may exit before it finishes; the next completion retries. This keeps the completion latency unaffected.

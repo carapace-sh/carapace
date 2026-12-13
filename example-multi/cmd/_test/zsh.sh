@@ -7,10 +7,8 @@ function _example-multi_completer {
   local lines
 
   local _carapace_state="/run/user/1000/carapace/state/$(id -u)/$$"
-  if mkdir -m 700 -p "$_carapace_state" 2>/dev/null && [ ! -L "$_carapace_state" ] && [ -O "$_carapace_state" ]; then
+  if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; then
     hash -d > "$_carapace_state/hashdirs" 2>/dev/null
-  else
-    _carapace_state=""
   fi
   lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_SHELL_STATE="${_carapace_state}" example-multi "${command}" _carapace zsh 2>/dev/null)"
 

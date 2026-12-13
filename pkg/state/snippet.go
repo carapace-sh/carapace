@@ -47,10 +47,11 @@ func Setup(shell string, items ...string) (string, error) {
 //
 // The given content is dialect code writing the state files; it is
 // placed where the state directory is known to be usable and must not
-// carry leading indentation or be empty. When the directory cannot be
-// created safely, the path variable is cleared and the content is
-// skipped, so completion degrades gracefully. Cleanup is left to
-// Prune; snippets must not remove anything themselves.
+// carry leading indentation or be empty. The content only runs when
+// the directory was created; on failure the consumer still passes the
+// path variable and the read side (Value, Prune) rejects it, so
+// completion degrades gracefully. Cleanup is left to Prune; snippets
+// must not remove anything themselves.
 func Snippet(shell, content string) (string, error) {
 	base := Base()
 	if base == "" {
@@ -96,30 +97,25 @@ func splice(prefix, content, suffix, indent string) string {
 
 func posixPrefix(base string) string {
 	return fmt.Sprintf(`local _carapace_state="%v/%v/$(id -u)/$$"
-if mkdir -m 700 -p "$_carapace_state" 2>/dev/null && [ ! -L "$_carapace_state" ] && [ -O "$_carapace_state" ]; then`, base, Scope)
+if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; then`, base, Scope)
 }
 
-var posixSuffix = `else
-  _carapace_state=""
-fi`
+var posixSuffix = `fi`
 
 func fishPrefix(base string) string {
 	return fmt.Sprintf(`set --local _carapace_state "%v/%v/"(id -u)"/"$fish_pid
-if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; and not test -L "$_carapace_state"; and test -O "$_carapace_state"`, base, Scope)
+if mkdir -m 700 -p "$_carapace_state" 2>/dev/null`, base, Scope)
 }
 
-var fishSuffix = `else
-  set _carapace_state ""
-end`
+var fishSuffix = `end`
 
 func nushellPrefix(base string) string {
-	return fmt.Sprintf(`let carapace_state_new = ("%v" | path join carapace state (id -u | into string) ($nu.pid | into string))
+	return fmt.Sprintf(`let carapace_state = ("%v" | path join carapace state (id -u | into string) ($nu.pid | into string))
 let carapace_ok = (try {
-  mkdir $carapace_state_new
-  ^chmod 700 $carapace_state_new
-  ($carapace_state_new | path type) == "dir"
+  mkdir $carapace_state
+  ^chmod 700 $carapace_state
+  true
 } catch { false })
-let carapace_state = (if $carapace_ok { $carapace_state_new } else { "" })
 if $carapace_ok {`, base)
 }
 
@@ -130,14 +126,12 @@ func elvishPrefix(base string) string {
 var carapace-ok = $false
 try {
   mkdir -p -m 700 $carapace-state 2>/dev/null
-  set carapace-ok = (and (path:is-dir $carapace-state) (== (os:stat $carapace-state)[sys][uid] (num (id -u))))
+  set carapace-ok = $true
 } catch { }
 if $carapace-ok {`, base)
 }
 
-var elvishSuffix = `} else {
-  set carapace-state = ""
-}`
+var elvishSuffix = `}`
 
 func xonshPrefix(base string) string {
 	return fmt.Sprintf(`import os
@@ -145,17 +139,13 @@ carapace_state = os.path.join('%v', 'carapace', 'state', str(os.getuid()), str(o
 carapace_ok = False
 try:
     os.makedirs(carapace_state, mode=0o700, exist_ok=True)
-    if os.path.islink(carapace_state) or os.stat(carapace_state).st_uid != os.getuid():
-        carapace_ok = False
-    else:
-        carapace_ok = True
+    carapace_ok = True
 except Exception:
     carapace_ok = False
 if carapace_ok:`, base)
 }
 
-var xonshSuffix = `else:
-    carapace_state = ''`
+var xonshSuffix = ``
 
 // shellProducers holds the state file statements per shell and item;
 // each writes into the state directory provided by its dialect.

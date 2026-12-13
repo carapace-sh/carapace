@@ -2,6 +2,7 @@ package zsh
 
 import (
 	"strings"
+	"sync"
 
 	cstate "github.com/carapace-sh/carapace/pkg/state"
 )
@@ -12,6 +13,7 @@ type namedDirectories map[string]string
 var NamedDirectories = make(namedDirectories)
 
 func (nd *namedDirectories) match(s string) string {
+	namedDirectoriesOnce.Do(loadNamedDirectories)
 	if strings.HasPrefix(s, "~") && !strings.HasPrefix(s, "~/") && strings.Contains(s, "/") {
 		return NamedDirectories[strings.SplitN(s, "/", 2)[0][1:]]
 	}
@@ -34,8 +36,13 @@ func (nd *namedDirectories) Replace(s string) string {
 	return s
 }
 
-func init() {
-	if hashDirs := cstate.Value("hashdirs"); hashDirs != "" {
+// namedDirectoriesOnce loads the state file into NamedDirectories on
+// first use, so that completions of shells other than zsh don't pay
+// for the state directory checks.
+var namedDirectoriesOnce sync.Once
+
+func loadNamedDirectories() {
+	if hashDirs := cstate.Value(cstate.NamedDirectories); hashDirs != "" {
 		for line := range strings.SplitSeq(hashDirs, "\n") {
 			if splitted := strings.SplitN(line, "=", 2); len(splitted) == 2 {
 				NamedDirectories[splitted[0]] = splitted[1]

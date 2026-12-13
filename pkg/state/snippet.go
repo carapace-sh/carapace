@@ -12,6 +12,25 @@ import (
 // removes stale directories within it.
 const Scope = "carapace/state"
 
+// Setup returns shell code that resolves the state directory
+// (<runtime>/<Scope>/<uid>/<pid>), creates it with restrictive
+// permissions after an ownership check, exports
+// CARAPACE_SHELL_STATE for the completion invocation, and writes the
+// given standard state items as state files. An error is returned for
+// unsupported shells and for items the shell does not provide.
+func Setup(shell string, items ...string) (string, error) {
+	producers := shellProducers[shell]
+	content := make([]string, 0, len(items))
+	for _, item := range items {
+		statement, ok := producers[item]
+		if !ok {
+			return "", fmt.Errorf("shell %v does not provide state item %q", shell, item)
+		}
+		content = append(content, statement)
+	}
+	return Snippet(shell, strings.Join(content, "\n"))
+}
+
 // Snippet returns shell code that resolves the state directory
 // (<runtime>/<Scope>/<uid>/<pid>), creates it with restrictive
 // permissions after an ownership check, and makes it available for
@@ -142,3 +161,59 @@ if carapace_ok:`, Scope, Scope)
 var xonshSuffix = `else:
     carapace_state = ''
 carapace_env['CARAPACE_SHELL_STATE'] = carapace_state`
+
+// shellProducers holds the state file statements per shell and item;
+// each writes into the state directory provided by its dialect.
+var shellProducers = map[string]map[string]string{
+	"bash":     posixProducers(),
+	"bash-ble": posixProducers(),
+	"oil": {
+		Aliases:   `alias | sed 's/alias //' | sed 's/=.*//' > "$_carapace_state/aliases"`,
+		Builtins:  `compgen -b > "$_carapace_state/builtins"`,
+		Functions: `compgen -A function > "$_carapace_state/functions"`,
+		Jobs:      `jobs 2>/dev/null | while read -r line; do [[ $line =~ \[([0-9]+)\] ]] && echo "%%${BASH_REMATCH[1]}"; done > "$_carapace_state/jobs"`,
+		Variables: `compgen -v > "$_carapace_state/variables"`,
+	},
+	"zsh": {
+		NamedDirectories: `hash -d > "$_carapace_state/hashdirs" 2>/dev/null`,
+		Aliases:          `print -l ${(k)aliases} > "$_carapace_state/aliases"`,
+		Builtins:         `print -roC1 -- ${(k)builtins} > "$_carapace_state/builtins"`,
+		Functions:        `print -l ${(ok)functions} > "$_carapace_state/functions"`,
+		Jobs:             `print -l ${${(k)jobtexts}/#/%%%%} > "$_carapace_state/jobs"`,
+		Variables:        `print -l ${(ok)parameters} > "$_carapace_state/variables"`,
+	},
+	"fish": {
+		Aliases:   `alias | string replace -r 'alias ' '' | string replace -r '=.*' '' > "$_carapace_state/aliases"`,
+		Builtins:  `builtin --names > "$_carapace_state/builtins"`,
+		Functions: `functions --all > "$_carapace_state/functions"`,
+		Jobs:      `jobs 2>/dev/null | string match -r '^\d+\s+\d+\s+(running|stopped|suspended|continued)' | string replace -r '^(\d+).*' '%%$1' > "$_carapace_state/jobs"`,
+		Variables: `set --names > "$_carapace_state/variables"`,
+	},
+	"nushell": {
+		Aliases:   `(scope aliases | get name | uniq | str join "\n") | save -f ($carapace_state | path join "aliases")`,
+		Builtins:  `(help commands | where category != "" | get name | each { split row " " | first } | uniq  | str join "\n") | save -f ($carapace_state | path join "builtins")`,
+		Functions: `(help commands | where category == "" | get name | each { split row " " | first } | uniq  | str join "\n") | save -f ($carapace_state | path join "functions")`,
+		Variables: `(scope variables | get name | uniq | str join "\n") | save -f ($carapace_state | path join "variables")`,
+	},
+	"elvish": {
+		Builtins: `print (keys $builtin: | to-lines | slurp) > (path:join $carapace-state builtins)`,
+	},
+	"xonsh": {
+		Aliases:   `with open(os.path.join(carapace_state, 'aliases'), 'w') as f: f.write('\n'.join(__xonsh__.aliases.keys()))`,
+		Builtins:  `with open(os.path.join(carapace_state, 'builtins'), 'w') as f: f.write('\n'.join(vars(__xonsh__.builtins).keys()))`,
+		Functions: `with open(os.path.join(carapace_state, 'functions'), 'w') as f: f.write('\n'.join(k for k, v in __xonsh__.ctx.items() if callable(v)))`,
+		Variables: `with open(os.path.join(carapace_state, 'variables'), 'w') as f: f.write('\n'.join(__xonsh__.env.keys()))`,
+	},
+}
+
+// posixProducers returns the state file statements shared by the
+// POSIX-like shells.
+func posixProducers() map[string]string {
+	return map[string]string{
+		Aliases:   `compgen -a > "$_carapace_state/aliases"`,
+		Builtins:  `compgen -b > "$_carapace_state/builtins"`,
+		Functions: `compgen -A function > "$_carapace_state/functions"`,
+		Jobs:      `jobs 2>/dev/null | while read -r line; do [[ $line =~ \[([0-9]+)\] ]] && echo "%${BASH_REMATCH[1]}"; done > "$_carapace_state/jobs"`,
+		Variables: `compgen -v > "$_carapace_state/variables"`,
+	}
+}

@@ -8,14 +8,11 @@ function _example-multi_completer {
 
   local _carapace_state="/run/user/1000/carapace/state/$(id -u)/$$"
   if mkdir -m 700 -p "$_carapace_state" 2>/dev/null && [ ! -L "$_carapace_state" ] && [ -O "$_carapace_state" ]; then
-    export CARAPACE_SHELL_STATE="$_carapace_state"
     hash -d > "$_carapace_state/hashdirs" 2>/dev/null
   else
-    unset CARAPACE_SHELL_STATE
     _carapace_state=""
   fi
   lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_SHELL_STATE="${_carapace_state}" example-multi "${command}" _carapace zsh 2>/dev/null)"
-  unset CARAPACE_SHELL_STATE
 
   local zstyle message noprefix data
   IFS=$'\001' read -r -d '' zstyle message noprefix data <<<"${lines}"

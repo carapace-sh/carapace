@@ -76,8 +76,8 @@ The runtime base is validated once at snippet-generation time by the same Go pri
 
 | Dialect | state path construction | leaf checks | failure behavior |
 |---------|------------------------|-------------|------------------|
-| bash, bash-ble, oil, zsh | `"<base>/carapace/state/$(id -u)/$$"` | `[ ! -L ]`, `[ -O ]` | `CARAPACE_SHELL_STATE` unset, path variable cleared, content skipped |
-| fish | `"<base>/carapace/state/"(id -u)"/"$fish_pid` | `not test -L`, `test -O` | unset, path variable cleared, content skipped |
+| bash, bash-ble, oil, zsh | `"<base>/carapace/state/$(id -u)/$$"` | `[ ! -L ]`, `[ -O ]` | path variable cleared, content skipped |
+| fish | `"<base>/carapace/state/"(id -u)"/"$fish_pid` | `not test -L`, `test -O` | path variable cleared, content skipped |
 | nushell | `path join` from the baked base, `$nu.pid` | `path type == "dir"` (reports `symlink` for links) | `$carapace_state` = `""`, content skipped |
 | elvish | `path:join` from the baked base, `$pid` | `path:is-dir` + `os:stat … [sys][uid]` | `$carapace-state` = `""`, content skipped |
 | xonsh | `os.path.join` from the baked base, `os.getpid()` | `os.path.islink` + `st_uid` | `carapace_state` = `''`, env var empty, content skipped |
@@ -85,11 +85,11 @@ The runtime base is validated once at snippet-generation time by the same Go pri
 Notes:
 
 - **Only the leaf is checked at runtime.** The validated base cannot be planted below by other local users (no group/other write access), so scope and ancestor checks are gone; a leaf check guards against a pre-planted leaf within the user's own scope.
-- **The fish fragment must use `set --export`, not `set --local --export`.** Inside an `if` block (where the fragment runs), `--local` confines the variable to the block scope and the export never reaches child processes. Plain `--export` is visible to children and does not leak after the enclosing function returns. Sourcing the fragment (`source`) also breaks `--local` semantics — the fragment is meant to be inlined into a function.
+- **The fish fragment uses `set --local` for its path variable.** The fragment is meant to be inlined into a function; sourcing it (`source`) would break `--local` semantics.
 - **The xonsh fragment imports `os` itself**; it cannot rely on the consumer's context.
-- **Failure clears the path variable, not just the environment variable.** A command-line assignment like `CARAPACE_SHELL_STATE="${state_dir}"` applies to the child regardless of an enclosing `unset`, so consumers that pass the path explicitly (as the zsh snippets do) must read a *variable* that the fragment cleared on failure — unsetting only `CARAPACE_SHELL_STATE` is dead code in that pattern.
+- **Failure clears the path variable.** A command-line assignment like `CARAPACE_SHELL_STATE="${state_dir}"` applies to the child regardless of an enclosing `unset`, so consumers must read a *variable* that the fragment cleared on failure rather than an environment variable.
 - The zsh snippets (`internal/shell/zsh/snippet.go`) embed the shared POSIX fragment from `state.Setup("zsh", state.NamedDirectories)` (with the `hash -d` producer) instead of maintaining their own copy, so guard changes cannot drift between them.
-- **The export exists for pipe-based consumers.** Consumers that invoke carapace directly pass `CARAPACE_SHELL_STATE` as a command-line assignment; consumers that invoke it through a pipe (`… | xargs carapace …`) can only rely on environment inheritance, which is why the POSIX and fish fragments export the variable. The core zsh snippets pass explicitly and `unset CARAPACE_SHELL_STATE` after the invocation, so the session environment stays clean between completions.
+- **The fragments never touch the environment.** Consumers pass `CARAPACE_SHELL_STATE` explicitly, reading the dialect's path variable (command-line assignment in the POSIX shells, `with-env` in nushell/elvish, the completer's environment map in xonsh). Pipe-based invocations pass it with `env CARAPACE_SHELL_STATE="$_carapace_state" xargs carapace …`; relying on a session-wide export pollutes the interactive shell and is not supported.
 - Nushell's `mkdir` has no mode flag, so the fragment `chmod 700`s the state directory after creating it.
 - The elvish fragment requires the consumer to `use path` and `use os` (elvish only allows `use` at the top level of a module, so the fragment cannot emit them).
 

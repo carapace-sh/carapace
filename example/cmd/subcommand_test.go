@@ -9,6 +9,7 @@ import (
 
 func TestSubcommand(t *testing.T) {
 	sandbox.Package(t, "github.com/carapace-sh/carapace/example")(func(s *sandbox.Sandbox) {
+		s.Env("CARAPACE_HIDDEN", "")
 		s.Run("subcommand", "").
 			Expect(carapace.Batch(
 				carapace.ActionValuesDescribed(
@@ -21,7 +22,7 @@ func TestSubcommand(t *testing.T) {
 				).Tag("group commands").Style("blue"),
 			).ToA())
 
-		s.Env("CARAPACE_HIDDEN", "1")
+		s.Env("CARAPACE_HIDDEN", "hidden")
 		s.Run("subcommand", "").
 			Expect(carapace.Batch(
 				carapace.ActionValuesDescribed(
@@ -35,7 +36,7 @@ func TestSubcommand(t *testing.T) {
 				).Tag("group commands").Style("blue"),
 			).ToA())
 
-		s.Env("CARAPACE_HIDDEN", "2")
+		s.Env("CARAPACE_HIDDEN", "hidden,carapace")
 		s.Run("subcommand", "").
 			Expect(carapace.Batch(
 				carapace.ActionValuesDescribed(
@@ -43,6 +44,20 @@ func TestSubcommand(t *testing.T) {
 					"a2", "subcommand with alias",
 					"alias", "subcommand with alias",
 					"hidden", "hidden subcommand",
+					"_carapace", "",
+				).Tag("other commands"),
+				carapace.ActionValuesDescribed(
+					"group", "subcommand with group",
+				).Tag("group commands").Style("blue"),
+			).ToA())
+
+		s.Env("CARAPACE_HIDDEN", "carapace")
+		s.Run("subcommand", "").
+			Expect(carapace.Batch(
+				carapace.ActionValuesDescribed(
+					"a1", "subcommand with alias",
+					"a2", "subcommand with alias",
+					"alias", "subcommand with alias",
 					"_carapace", "",
 				).Tag("other commands"),
 				carapace.ActionValuesDescribed(

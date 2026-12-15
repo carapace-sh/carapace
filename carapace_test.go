@@ -12,6 +12,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	os.Unsetenv("CARAPACE_HIDDEN")
 	os.Unsetenv("LS_COLORS")
 	os.Exit(m.Run())
 }

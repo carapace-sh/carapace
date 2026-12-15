@@ -555,9 +555,9 @@ func ActionCommands(cmd *cobra.Command) Action {
 		batch := Batch()
 		for _, subcommand := range cmd.Commands() {
 			switch {
-			case subcommand.Hidden && subcommand.Name() == "_carapace" && env.Hidden() != env.HIDDEN_INCLUDE_CARAPACE:
+			case subcommand.Hidden && subcommand.Name() == "_carapace" && !env.Hidden("carapace"):
 				continue // skip `_carapace` subcommand
-			case subcommand.Hidden && env.Hidden() == env.HIDDEN_NONE:
+			case subcommand.Hidden && subcommand.Name() != "_carapace" && !env.Hidden("hidden"):
 				continue // skip all hidden commands
 			case subcommand.Deprecated != "":
 				continue // skip deprecated commands

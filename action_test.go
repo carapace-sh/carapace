@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/carapace-sh/carapace/internal/common"
+	"github.com/carapace-sh/carapace/internal/env"
 	"github.com/carapace-sh/carapace/pkg/assert"
 	"github.com/carapace-sh/carapace/pkg/style"
 	"github.com/carapace-sh/carapace/pkg/uid"
@@ -273,6 +274,47 @@ func TestActionFiles(t *testing.T) {
 		)),
 		ActionFiles().Invoke(Context{Value: "example/"}).Filter("example/example"),
 	)
+}
+
+func TestActionFilesHidden(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{".config", "visible"} {
+		if err := os.Mkdir(filepath.Join(dir, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"visible.md", ".hidden file.md", ".hidden.txt", ".config/.nested"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, tc := range []struct {
+		setting string
+		prefix  string
+		action  Action
+		want    []string
+	}{
+		{"", "", ActionFiles(), []string{"visible.md", "visible/"}},
+		{"unknown", ".", ActionFiles(), []string{".config/", ".hidden file.md", ".hidden.txt"}}, // unknown keywords are ignored
+		{"hidden", "", ActionDirectories(), []string{"visible/"}},
+		{"hidden,carapace", "", ActionDirectories(), []string{"visible/"}},
+		{"dotfiles", "", ActionFiles(".md"), []string{".config/", ".hidden file.md", "visible.md", "visible/"}},
+		{"dotfiles", "", ActionDirectories(), []string{".config/", "visible/"}},
+		{"false", ".config/", ActionFiles(), nil},
+		{"dotfiles", ".config/", ActionFiles(), []string{".config/.nested"}},
+		{"hidden,dotfiles", "", ActionFiles(), []string{".config/", ".hidden file.md", ".hidden.txt", "visible.md", "visible/"}},
+	} {
+		t.Setenv(env.CARAPACE_HIDDEN, tc.setting)
+		var got []string
+		for _, v := range tc.action.Invoke(Context{Dir: dir, Value: tc.prefix}).action.rawValues {
+			got = append(got, v.Value)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("CARAPACE_HIDDEN=%q prefix=%q: got %q, want %q", tc.setting, tc.prefix, got, tc.want)
+		}
+	}
 }
 
 func TestActionFilesChdir(t *testing.T) {

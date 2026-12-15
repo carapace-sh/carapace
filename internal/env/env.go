@@ -75,23 +75,22 @@ func Log() bool {
 	return getBool(CARAPACE_LOG)
 }
 
-type hidden int
-
-const (
-	HIDDEN_NONE hidden = iota
-	HIDDEN_EXCLUDE_CARAPACE
-	HIDDEN_INCLUDE_CARAPACE
-)
-
-func Hidden() hidden {
-	switch parsed, _ := strconv.Atoi(os.Getenv(CARAPACE_HIDDEN)); parsed {
-	case 1:
-		return HIDDEN_EXCLUDE_CARAPACE
-	case 2:
-		return HIDDEN_INCLUDE_CARAPACE
-	default: // 0 or error
-		return HIDDEN_NONE
+// hiddenKeywords parses CARAPACE_HIDDEN as a comma-separated set of keywords
+// (`hidden`, `carapace`, `dotfiles`).
+func hiddenKeywords() map[string]bool {
+	keywords := map[string]bool{}
+	for keyword := range strings.SplitSeq(os.Getenv(CARAPACE_HIDDEN), ",") {
+		switch keyword = strings.ToLower(strings.TrimSpace(keyword)); keyword {
+		case "hidden", "carapace", "dotfiles":
+			keywords[keyword] = true
+		}
 	}
+	return keywords
+}
+
+// Hidden reports whether the given CARAPACE_HIDDEN keyword is enabled.
+func Hidden(keyword string) bool {
+	return hiddenKeywords()[keyword]
 }
 
 func CoverDir() string {

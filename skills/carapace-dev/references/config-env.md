@@ -48,7 +48,7 @@ All defined in `internal/env/env.go`:
 | `CARAPACE_COVERDIR` | `CARAPACE_COVERDIR` | Coverage directory for sandbox tests |
 | `CARAPACE_DESCRIPTION_LENGTH` | `CARAPACE_DESCRIPTION_LENGTH` | Max description length (default 80) |
 | `CARAPACE_EXPERIMENTAL` | `CARAPACE_EXPERIMENTAL` | Enable experimental features |
-| `CARAPACE_HIDDEN` | `CARAPACE_HIDDEN` | Show hidden cmds/flags (1=exclude carapace, 2=include) |
+| `CARAPACE_HIDDEN` | `CARAPACE_HIDDEN` | Show hidden items: comma-separated keywords (`hidden`,`carapace`,`dotfiles`) |
 | `CARAPACE_LENIENT` | `CARAPACE_LENIENT` | Allow unknown flags |
 | `CARAPACE_LOG` | `CARAPACE_LOG` | Enable debug logging |
 | `CARAPACE_MATCH` | `CARAPACE_MATCH` | Match mode (e.g., `CASE_INSENSITIVE`) |
@@ -80,22 +80,12 @@ All boolean env helpers use this. "true" and "1" are truthy; everything else (in
 ## Hidden Mode
 
 ```go
-const (
-    HIDDEN_NONE hidden = iota
-    HIDDEN_EXCLUDE_CARAPACE
-    HIDDEN_INCLUDE_CARAPACE
-)
-
-func Hidden() hidden {
-    switch parsed, _ := strconv.Atoi(os.Getenv(CARAPACE_HIDDEN)); parsed {
-    case 1:  return HIDDEN_EXCLUDE_CARAPACE
-    case 2:  return HIDDEN_INCLUDE_CARAPACE
-    default: return HIDDEN_NONE
-    }
+func Hidden(keyword string) bool {
+    return hiddenKeywords()[keyword]
 }
 ```
 
-Integer env var: `0`/default = show normal, `1` = exclude `_carapace`, `2` = include all including hidden.
+Comma-separated keyword env var: `hidden` = show hidden commands and flags, `carapace` = show the `_carapace` command, `dotfiles` = include hidden files in path completion. Unknown keywords are ignored.
 
 ## Sandbox Detection
 

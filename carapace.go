@@ -134,6 +134,7 @@ func (c Carapace) DashAnyCompletion(action Action) {
 }
 
 // FlagCompletion defines completion for flags using a map consisting of name and Action.
+// An action registered for a boolean flag replaces the default true/false suggestions.
 func (c Carapace) FlagCompletion(actions ActionMap) {
 	e := storage.get(c.cmd)
 	e.flagMutex.Lock()

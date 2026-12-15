@@ -144,13 +144,11 @@ loop:
 		if f := fs.LookupArg(context.Value); f != nil && len(f.Args) > 0 {
 			LOG.Printf("completing optional flag argument for arg %#v with prefix %#v\n", context.Value, f.ArgPrefix)
 
-			switch f.Value.Type() {
-			case "bool":
+			if f.Value.Type() == "bool" && !storage.hasFlag(cmd, f.Name) {
 				//nolint:govet
 				return ActionValues("true", "false").StyleF(style.ForKeyword).Usage(f.Usage).Prefix(f.ArgPrefix), context
-			default:
-				return storage.getFlag(cmd, f.Name).Prefix(f.ArgPrefix), context
 			}
+			return storage.getFlag(cmd, f.Name).Prefix(f.ArgPrefix), context
 		} else if f != nil && fs.IsPosix() && !strings.HasPrefix(context.Value, string(fs.Prefix())+string(fs.Prefix())) && !f.IsOptarg() && f.ArgPrefix == context.Value && f.AcceptsAttached() {
 			LOG.Printf("completing attached flag argument for arg %#v with prefix %#v\n", context.Value, f.ArgPrefix)
 			return storage.getFlag(cmd, f.Name).Prefix(f.ArgPrefix), context

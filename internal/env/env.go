@@ -17,6 +17,7 @@ const (
 	CARAPACE_COVERDIR           = "CARAPACE_COVERDIR"           // coverage directory for sandbox tests
 	CARAPACE_DESCRIPTION_LENGTH = "CARAPACE_DESCRIPTION_LENGTH" // maximum description length
 	CARAPACE_EXPERIMENTAL       = "CARAPACE_EXPERIMENTAL"       // enable experimental features
+	CARAPACE_GLOBDOTS           = "CARAPACE_GLOBDOTS"           // include dotfiles in path completion
 	CARAPACE_HIDDEN             = "CARAPACE_HIDDEN"             // show hidden commands/flags
 	CARAPACE_LENIENT            = "CARAPACE_LENIENT"            // allow unknown flags
 	CARAPACE_LOG                = "CARAPACE_LOG"                // enable logging
@@ -42,6 +43,10 @@ func ColorDisabled() bool {
 
 func Experimental() bool {
 	return getBool(CARAPACE_EXPERIMENTAL)
+}
+
+func GlobDots() bool {
+	return getBool(CARAPACE_GLOBDOTS)
 }
 
 func Lenient() bool {

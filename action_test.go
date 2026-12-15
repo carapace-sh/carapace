@@ -275,6 +275,46 @@ func TestActionFiles(t *testing.T) {
 	)
 }
 
+func TestActionGlobDots(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{".config", "visible"} {
+		if err := os.Mkdir(filepath.Join(dir, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"visible.md", ".hidden file.md", ".hidden.txt", ".config/.nested"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, tc := range []struct {
+		setting string
+		prefix  string
+		action  Action
+		want    []string
+	}{
+		{"", "", ActionFiles(), []string{"visible.md", "visible/"}},
+		{"0", ".", ActionFiles(), []string{".config/", ".hidden file.md", ".hidden.txt"}},
+		{"0", "", ActionDirectories(), []string{"visible/"}},
+		{"invalid", "", ActionDirectories(), []string{"visible/"}},
+		{"1", "", ActionFiles(".md"), []string{".config/", ".hidden file.md", "visible.md", "visible/"}},
+		{"true", "", ActionDirectories(), []string{".config/", "visible/"}},
+		{"false", ".config/", ActionFiles(), nil},
+		{"1", ".config/", ActionFiles(), []string{".config/.nested"}},
+	} {
+		t.Setenv("CARAPACE_GLOBDOTS", tc.setting)
+		var got []string
+		for _, v := range tc.action.Invoke(Context{Dir: dir, Value: tc.prefix}).action.rawValues {
+			got = append(got, v.Value)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("CARAPACE_GLOBDOTS=%q prefix=%q: got %q, want %q", tc.setting, tc.prefix, got, tc.want)
+		}
+	}
+}
+
 func TestActionFilesChdir(t *testing.T) {
 	oldWd, _ := os.Getwd()
 

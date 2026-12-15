@@ -44,7 +44,7 @@ func actionPath(fileSuffixes []string, dirOnly bool) Action {
 			return ActionMessage(err.Error())
 		}
 
-		showHidden := !strings.HasSuffix(abs, "/") && strings.HasPrefix(filepath.Base(abs), ".")
+		showHidden := env.GlobDots() || (!strings.HasSuffix(abs, "/") && strings.HasPrefix(filepath.Base(abs), "."))
 
 		vals := make([]string, 0, len(files)*2)
 		for _, file := range files {

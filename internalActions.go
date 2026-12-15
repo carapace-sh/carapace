@@ -44,7 +44,7 @@ func actionPath(fileSuffixes []string, dirOnly bool) Action {
 			return ActionMessage(err.Error())
 		}
 
-		showHidden := !strings.HasSuffix(abs, "/") && strings.HasPrefix(filepath.Base(abs), ".")
+		showHidden := env.Hidden("dotfiles") || (!strings.HasSuffix(abs, "/") && strings.HasPrefix(filepath.Base(abs), "."))
 
 		vals := make([]string, 0, len(files)*2)
 		for _, file := range files {
@@ -119,7 +119,7 @@ func actionFlags(cmd *cobra.Command) Action {
 		batch := Batch()
 		flagSet.VisitAll(func(f *pflagfork.Flag) {
 			switch {
-			case f.Hidden && env.Hidden() == env.HIDDEN_NONE:
+			case f.Hidden && !env.Hidden("hidden"):
 				return // skip hidden flags
 			case f.Deprecated != "":
 				return // skip deprecated flags

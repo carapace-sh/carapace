@@ -354,7 +354,7 @@ Key env vars (see `internal/env/env.go`):
 - `CARAPACE_NOSPACE` — additional nospace suffixes
 - `CARAPACE_UNFILTERED` — skip prefix filtering
 - `CARAPACE_EXPERIMENTAL` — enable experimental features
-- `CARAPACE_HIDDEN` — show hidden cmds/flags (1=exclude carapace, 2=include)
+- `CARAPACE_HIDDEN` — show hidden items: comma-separated keywords (`hidden`=cmds/flags, `carapace`=`_carapace`, `dotfiles`)
 - `CARAPACE_TOOLTIP` — enable tooltip style
 - `CARAPACE_DESCRIPTION_LENGTH` — max description length (default 80)
 - `NO_COLOR` / `CLICOLOR=0` — disable colors

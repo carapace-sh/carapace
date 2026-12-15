@@ -104,6 +104,7 @@ func TestChdir(t *testing.T) {
 func TestChdirF(t *testing.T) {
 	os.Unsetenv("LS_COLORS")
 	sandbox.Package(t, "github.com/carapace-sh/carapace/example")(func(s *sandbox.Sandbox) {
+		s.Env("CARAPACE_HIDDEN", "")
 		s.Files(
 			".git/config", "",
 			"file1.txt", "",

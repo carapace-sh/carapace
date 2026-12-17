@@ -62,7 +62,7 @@ The runtime base is validated once at snippet-generation time by the same Go pri
 - Path must be absolute; empty value means "no state".
 - **Layout match and scope reality** (`matchesLayout`, `scopeReal`) — the same checks pruning uses, so a planted or symlinked scope cannot redirect reads into attacker-chosen content.
 - `os.OpenRoot` confines every read to the given directory.
-- Only regular files (symlinks rejected via `f.Stat`), capped at 1 MiB.
+- Only regular files (symlinks rejected via `f.Stat`); content read is capped at 1 MiB.
 
 ### Go side — pruning (`Prune`)
 
@@ -75,7 +75,7 @@ The runtime base is validated once at snippet-generation time by the same Go pri
 5. **Numeric names** — only directories whose name consists of digits are candidates; the directory itself (`<pid>` from the environment) is skipped.
 6. **Ownership** — candidate directories must be owned by the current user (`ownedByCurrentUser`).
 7. **Staleness** — the newest file (or the directory itself when empty) must be older than 15 minutes.
-8. **Content pattern** (`matchesStateFiles`) — every entry must be a regular file within the 1 MiB cap (symlinks and subdirectories disqualify the directory). Directories written by the snippets never contain anything else, so anything else marks the directory as not ours.
+8. **Content pattern** (`matchesStateFiles`) — every entry must be a regular file (symlinks and subdirectories disqualify the directory). File sizes are ignored, so an oversized capture is still pruned rather than orphaned. Directories written by the snippets never contain anything else, so anything else marks the directory as not ours.
 9. **No final-symlink traversal** — `os.RemoveAll` unlinks rather than follows a symlink, and symlinked entries are rejected in step 8.
 
 ### Shell side — writes (snippet fragments)
@@ -99,7 +99,7 @@ Notes:
 - The zsh snippets (`internal/shell/zsh/snippet.go`) embed the shared POSIX fragment from `state.Setup("zsh", state.NamedDirectories)` (with the `hash -d` producer) instead of maintaining their own copy, so guard changes cannot drift between them.
 - **The fragments never touch the environment.** Consumers pass `CARAPACE_SHELL_STATE` explicitly, reading the dialect's path variable (command-line assignment in the POSIX shells, `with-env` in nushell/elvish, the completer's environment map in xonsh). Pipe-based invocations pass it with `env CARAPACE_SHELL_STATE="$_carapace_state" xargs carapace …`; relying on a session-wide export pollutes the interactive shell and is not supported.
 - Nushell's `mkdir` has no mode flag, so the fragment `chmod 700`s the state directory after creating it.
-- The elvish fragment requires the consumer to `use path` and `use os` (elvish only allows `use` at the top level of a module, so the fragment cannot emit them).
+- The elvish fragment requires the consumer to emit `use path`, `use os` and `use builtin` before it (elvish only allows `use` at the top level of a module, so the fragment cannot emit them).
 
 ### Residual risks (accepted)
 

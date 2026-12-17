@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/carapace-sh/carapace/internal/env"
+	"github.com/carapace-sh/carapace/internal/log"
 )
 
 // catalog lists the standard state items in order.
@@ -69,10 +70,12 @@ func Indent(script, prefix string) string {
 // SetupSelected returns the state fragment for the state items
 // selected by CARAPACE_STATE (see Selected). An empty fragment is
 // returned when no validated base exists or nothing is selected, so
-// consumers omit the state block entirely.
+// consumers omit the state block entirely. As consumers discard the
+// error, invalid CARAPACE_STATE values are logged.
 func SetupSelected(shell string) (string, error) {
 	items, err := Selected(shell)
 	if err != nil {
+		log.LOG.Printf("state: %v", err)
 		return "", err
 	}
 	if len(items) == 0 {

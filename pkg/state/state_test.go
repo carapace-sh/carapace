@@ -108,13 +108,14 @@ func TestStateValueSymlink(t *testing.T) {
 
 func TestStateValueSizeCap(t *testing.T) {
 	dir := stateDirPath(t, false)
-	if err := os.WriteFile(filepath.Join(dir, "hashdirs"), []byte(strings.Repeat("a", maxStateBytes+1)), 0o600); err != nil {
+	content := strings.Repeat("a", maxStateBytes+1)
+	if err := os.WriteFile(filepath.Join(dir, "hashdirs"), []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv(env.CARAPACE_SHELL_STATE, dir)
 
-	if got := Value("hashdirs"); got != "" {
-		t.Fatalf("got %v", got)
+	if got := Value("hashdirs"); got != content[:maxStateBytes] {
+		t.Fatalf("got %v bytes", len(got))
 	}
 }
 
@@ -397,8 +398,8 @@ func TestPruneForeignContent(t *testing.T) {
 		return path
 	}
 
-	stateFile := stale("23456", map[string]string{"hashdirs": "a=/b\n"}) // state files only: pruned
-	oversized := stale("23457", map[string]string{"hashdirs": strings.Repeat("a", maxStateBytes+1)})
+	stateFile := stale("23456", map[string]string{"hashdirs": "a=/b\n"})                             // state files only: pruned
+	oversized := stale("23457", map[string]string{"hashdirs": strings.Repeat("a", maxStateBytes+1)}) // oversized capture: pruned
 	setOld := func(path string) {
 		if err := os.Chtimes(path, old, old); err != nil {
 			t.Fatal(err)
@@ -432,7 +433,7 @@ func TestPruneForeignContent(t *testing.T) {
 	if _, err := os.Stat(stateFile); !os.IsNotExist(err) {
 		t.Errorf("stale directory not removed: %v", err)
 	}
-	for _, keep := range []string{oversized, subdir} {
+	for _, keep := range []string{subdir} {
 		if _, err := os.Stat(keep); err != nil {
 			t.Errorf("directory removed unexpectedly: %v: %v", keep, err)
 		}

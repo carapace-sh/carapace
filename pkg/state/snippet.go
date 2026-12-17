@@ -44,7 +44,7 @@ func Setup(shell string, items ...string) (string, error) {
 //   - bash, bash-ble, oil, zsh: $_carapace_state
 //   - fish: $_carapace_state
 //   - nushell: $carapace_state, for with-env usage
-//   - elvish: $carapace-state, requires "use path", "use os" and "use builtin" (path:is-dir check, os:stat ownership check, builtins producer)
+//   - elvish: $carapace-state, requires the consumer to emit "use path", "use os" and "use builtin" before the fragment (elvish only allows `use` at the top level)
 //   - xonsh: carapace_state
 //
 // The given content is dialect code writing the state files; it is

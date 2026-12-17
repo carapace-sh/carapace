@@ -360,6 +360,8 @@ Key env vars (see `internal/env/env.go`):
 - `CARAPACE_HIDDEN` — show hidden items: comma-separated keywords (`hidden`=cmds/flags, `carapace`=`_carapace`, `dotfiles`)
 - `CARAPACE_TOOLTIP` — enable tooltip style
 - `CARAPACE_DESCRIPTION_LENGTH` — max description length (default 80)
+- `CARAPACE_STATE` — state items to capture in generated snippets (`all` or comma-separated names)
+- `CARAPACE_SHELL_STATE` — state directory provided by the calling shell
 - `NO_COLOR` / `CLICOLOR=0` — disable colors
 
 ## Shell Skill Maintenance

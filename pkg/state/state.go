@@ -17,7 +17,9 @@ import (
 	"github.com/carapace-sh/carapace/internal/env"
 )
 
-const maxStateBytes = 1 << 20 // 1 MiB per state file
+// maxStateBytes caps the content of a state file read by Value;
+// Prune ignores file sizes, so an oversized capture is still removed.
+const maxStateBytes = 1 << 20 // 1 MiB
 
 // stateTTL is how long a state directory may go without a completion before
 // it is pruned. As the calling shell rewrites the state files on every
@@ -127,9 +129,10 @@ func pruneStateDirs(dir string, entries []os.DirEntry) {
 }
 
 // matchesStateFiles reports whether the directory content matches the state
-// file pattern: only regular files within the size cap, as written by the
-// companion snippets. Anything else marks the directory as not ours, so that
-// a tampered environment variable cannot cause unrelated data to be removed.
+// file pattern: only regular files, as written by the companion snippets.
+// Anything else marks the directory as not ours, so that a tampered
+// environment variable cannot cause unrelated data to be removed. File
+// sizes are ignored, so an oversized capture is still pruned.
 func matchesStateFiles(path string) bool {
 	entries, err := os.ReadDir(path)
 	if err != nil {
@@ -137,7 +140,7 @@ func matchesStateFiles(path string) bool {
 	}
 	for _, entry := range entries {
 		info, err := entry.Info()
-		if err != nil || !info.Mode().IsRegular() || info.Size() > maxStateBytes {
+		if err != nil || !info.Mode().IsRegular() {
 			return false
 		}
 	}
@@ -177,9 +180,9 @@ func stateDirStale(path string) (bool, error) {
 // provided by the calling shell through CARAPACE_SHELL_STATE.
 // As the environment value is untrusted, it is first verified to follow
 // the expected <runtime>/<Scope>/<uid>/<pid> layout with real scope
-// components; only absolute paths pointing to a regular file below the
-// size cap are used, so that a tampered value cannot cause arbitrary
-// file reads.
+// components; only absolute paths pointing to a regular file are used,
+// so that a tampered value cannot cause arbitrary file reads. Content
+// is truncated at maxStateBytes.
 func Value(name string) string {
 	dir := os.Getenv(env.CARAPACE_SHELL_STATE)
 	if dir == "" || !filepath.IsAbs(dir) || !matchesLayout(dir) || !scopeReal(dir) {
@@ -199,7 +202,7 @@ func Value(name string) string {
 	defer func() { _ = f.Close() }()
 
 	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Size() > maxStateBytes {
+	if err != nil || !info.Mode().IsRegular() {
 		return ""
 	}
 

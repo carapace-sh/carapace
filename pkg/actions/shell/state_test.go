@@ -18,7 +18,6 @@ func TestReadShellKeyStateDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(env.CARAPACE_SHELL_STATE, dir)
-	t.Setenv("CARAPACE_SHELL_FUNCTIONS", "fallback")
 
 	got := readShellKey("functions")
 	want := []string{"foo", "_bar", "baz"}
@@ -27,37 +26,31 @@ func TestReadShellKeyStateDir(t *testing.T) {
 	}
 }
 
-func TestReadShellKeyEnvFallback(t *testing.T) {
+func TestReadShellKeyNoStateDir(t *testing.T) {
 	t.Setenv(env.CARAPACE_SHELL_STATE, "")
-	t.Setenv("CARAPACE_SHELL_BUILTINS", "echo cd")
 
-	got := readShellKey("builtins")
-	want := []string{"echo", "cd"}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("got %v want %v", got, want)
+	if got := readShellKey("builtins"); len(got) != 0 {
+		t.Fatalf("got %v", got)
 	}
 }
 
 func TestReadShellKeyInvalidStateDir(t *testing.T) {
 	t.Setenv(env.CARAPACE_SHELL_STATE, "relative/path")
-	t.Setenv("CARAPACE_SHELL_ALIASES", "ll")
 
-	got := readShellKey("aliases")
-	want := []string{"ll"}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("got %v want %v", got, want)
+	if got := readShellKey("aliases"); len(got) != 0 {
+		t.Fatalf("got %v", got)
 	}
 }
 
-func TestReadShellKeyMissingFileFallsBack(t *testing.T) {
-	dir := t.TempDir()
+func TestReadShellKeyMissingFile(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "carapace", "state", "12345", "4321")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv(env.CARAPACE_SHELL_STATE, dir)
-	t.Setenv("CARAPACE_SHELL_JOBS", "%1 %2")
 
-	got := readShellKey("jobs")
-	want := []string{"%1", "%2"}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("got %v want %v", got, want)
+	if got := readShellKey("jobs"); len(got) != 0 {
+		t.Fatalf("got %v", got)
 	}
 }
 
@@ -71,12 +64,9 @@ func TestReadShellKeyRejectsSymlink(t *testing.T) {
 		t.Skip(err)
 	}
 	t.Setenv(env.CARAPACE_SHELL_STATE, dir)
-	t.Setenv("CARAPACE_SHELL_FUNCTIONS", "fallback")
 
-	got := readShellKey("functions")
-	want := []string{"fallback"}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("got %v want %v", got, want)
+	if got := readShellKey("functions"); len(got) != 0 {
+		t.Fatalf("got %v", got)
 	}
 }
 

@@ -44,7 +44,7 @@ func Setup(shell string, items ...string) (string, error) {
 //   - bash, bash-ble, oil, zsh: $_carapace_state
 //   - fish: $_carapace_state
 //   - nushell: $carapace_state, for with-env usage
-//   - elvish: $carapace-state, requires the consumer to emit "use path", "use os", "use builtin", "use runtime" and "use str" before the fragment (elvish only allows `use` at the top level)
+//   - elvish: $carapace-state, requires the consumer to emit "use path", "use runtime" and "use str" before the fragment (elvish only allows `use` at the top level)
 //   - xonsh: carapace_state
 //
 // The given content is dialect code writing the state files; it is
@@ -82,7 +82,9 @@ func Snippet(shell, content string) (string, error) {
 func splice(prefix, content, suffix, indent string) string {
 	var b strings.Builder
 	b.WriteString(prefix)
-	b.WriteString("\n")
+	if !strings.HasSuffix(prefix, "\n") {
+		b.WriteString("\n")
+	}
 	if content != "" {
 		for _, line := range strings.Split(strings.Trim(content, "\n"), "\n") {
 			b.WriteString(indent)
@@ -159,7 +161,7 @@ var shellProducers = map[string]map[string]string{
 		Aliases:          `print -l ${(k)aliases} > "$_carapace_state/aliases"`,
 		Builtins:         `print -roC1 -- ${(k)builtins} > "$_carapace_state/builtins"`,
 		Functions:        `print -l ${(ok)functions} > "$_carapace_state/functions"`,
-		Jobs:             `print -l ${${(k)jobtexts}/#/%} > "$_carapace_state/jobs"`,
+		Jobs:             `print -l ${${(k)jobtexts}/#/%} > "$_carapace_state/jobs" 2>/dev/null`, // jobtexts requires zsh >= 5.9
 		Variables:        `print -l ${(ok)parameters} > "$_carapace_state/variables"`,
 	},
 	"fish": {
@@ -184,7 +186,7 @@ var shellProducers = map[string]map[string]string{
 	},
 	"xonsh": {
 		Aliases:   `with open(os.path.join(carapace_state, 'aliases'), 'w') as f: f.write('\n'.join(__xonsh__.aliases.keys()))`,
-		Builtins:  `with open(os.path.join(carapace_state, 'builtins'), 'w') as f: f.write('\n'.join(vars(__xonsh__.builtins).keys()))`,
+		Builtins:  `with open(os.path.join(carapace_state, 'builtins'), 'w') as f: f.write('\n'.join(sorted(set(vars(__xonsh__.builtins).keys()) | set(dir(__import__('builtins'))))))`,
 		Functions: `with open(os.path.join(carapace_state, 'functions'), 'w') as f: f.write('\n'.join(k for k, v in __xonsh__.ctx.items() if callable(v)))`,
 		Variables: `with open(os.path.join(carapace_state, 'variables'), 'w') as f: f.write('\n'.join(__xonsh__.env.keys()))`,
 	},

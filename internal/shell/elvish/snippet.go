@@ -22,7 +22,7 @@ func stateCall(call string) (string, string, string) {
 	if err != nil || fragment == "" {
 		return "", "", call
 	}
-	return "use path\nuse os\nuse builtin\nuse runtime\nuse str\n", fragment, fmt.Sprintf("with [E:CARAPACE_STATE_DIR = $carapace-state] { %v }", call)
+	return "use path\nuse runtime\nuse str\n", fragment, fmt.Sprintf("with [E:CARAPACE_STATE_DIR = $carapace-state] { %v }", call)
 }
 
 // Snippet creates the elvish completion script.

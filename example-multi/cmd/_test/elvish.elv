@@ -1,6 +1,4 @@
 use path
-use os
-use builtin
 use runtime
 use str
 put example-multi identify convert | each {|c|
@@ -9,7 +7,6 @@ put example-multi identify convert | each {|c|
         try {
           var carapace-ctx = (runtime:context)
           mkdir -p -m 700 $carapace-state 2>/dev/null
-        
           print (str:join "\n" $carapace-ctx[aliases]) > (path:join $carapace-state aliases)
           print (str:join "\n" $carapace-ctx[builtins]) > (path:join $carapace-state builtins)
           print (str:join "\n" $carapace-ctx[functions]) > (path:join $carapace-state functions)

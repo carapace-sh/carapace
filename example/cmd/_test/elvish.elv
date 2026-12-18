@@ -1,6 +1,4 @@
 use path
-use os
-use builtin
 use runtime
 use str
 set edit:completion:arg-completer[example] = {|@arg|
@@ -8,7 +6,6 @@ set edit:completion:arg-completer[example] = {|@arg|
     try {
       var carapace-ctx = (runtime:context)
       mkdir -p -m 700 $carapace-state 2>/dev/null
-    
       print (str:join "\n" $carapace-ctx[aliases]) > (path:join $carapace-state aliases)
       print (str:join "\n" $carapace-ctx[builtins]) > (path:join $carapace-state builtins)
       print (str:join "\n" $carapace-ctx[functions]) > (path:join $carapace-state functions)

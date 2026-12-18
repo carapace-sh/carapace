@@ -70,6 +70,24 @@ func TestZsh(t *testing.T) {
 	testScript(t, "zsh", "./_test/zsh.sh")
 }
 
+func TestSnippetWithoutState(t *testing.T) {
+	t.Setenv(env.CARAPACE_STATE, "")
+	t.Setenv(env.CARAPACE_STATE_BASE, "")
+	t.Setenv(env.CARAPACE_STATE_UID, "")
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	t.Setenv("TMPDIR", "")
+	rootCmd.InitDefaultHelpCmd()
+	for _, shell := range []string{"bash", "bash-ble", "elvish", "fish", "nushell", "oil", "xonsh", "zsh"} {
+		s, err := carapace.Gen(rootCmd).Snippet(shell)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(s, "carapace_state") || strings.Contains(s, "CARAPACE_STATE_DIR") {
+			t.Errorf("%v snippet contains a state block although state is unset: %v", shell, s)
+		}
+	}
+}
+
 func TestRoot(t *testing.T) {
 	sandbox.Package(t, "github.com/carapace-sh/carapace/example")(func(s *sandbox.Sandbox) {
 		s.Run("").

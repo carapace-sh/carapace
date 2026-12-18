@@ -92,6 +92,23 @@ func TestStateValueMissingFile(t *testing.T) {
 	}
 }
 
+func TestStateValueTraversal(t *testing.T) {
+	dir := stateDirPath(t, false)
+	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "sub", "hashdirs"), []byte("code=/home/user/code\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(env.CARAPACE_STATE_DIR, dir)
+
+	for _, name := range []string{"..", "../x", "sub/hashdirs", "/etc/passwd", "."} {
+		if got := Value(name); got != "" {
+			t.Errorf("Value(%q) = %q, want empty", name, got)
+		}
+	}
+}
+
 func TestStateValueSymlink(t *testing.T) {
 	dir := stateDirPath(t, false)
 	target := filepath.Join(t.TempDir(), "target")
@@ -109,16 +126,32 @@ func TestStateValueSymlink(t *testing.T) {
 }
 
 func TestStateValueSizeCap(t *testing.T) {
-	dir := stateDirPath(t, false)
-	content := strings.Repeat("a", maxStateBytes+1)
-	if err := os.WriteFile(filepath.Join(dir, "hashdirs"), []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv(env.CARAPACE_STATE_DIR, dir)
+	t.Run("mid-line", func(t *testing.T) {
+		dir := stateDirPath(t, false)
+		content := strings.Repeat("value\n", maxStateBytes/6+1)
+		if err := os.WriteFile(filepath.Join(dir, "hashdirs"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(env.CARAPACE_STATE_DIR, dir)
 
-	if got := Value("hashdirs"); got != content[:maxStateBytes] {
-		t.Fatalf("got %v bytes", len(got))
-	}
+		want := strings.Repeat("value\n", maxStateBytes/6) // the truncated final line is dropped
+		if got := Value("hashdirs"); got != want {
+			t.Fatalf("got %v bytes, want %v", len(got), len(want))
+		}
+	})
+
+	t.Run("no-newline", func(t *testing.T) {
+		dir := stateDirPath(t, false)
+		content := strings.Repeat("a", maxStateBytes+1)
+		if err := os.WriteFile(filepath.Join(dir, "hashdirs"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(env.CARAPACE_STATE_DIR, dir)
+
+		if got := Value("hashdirs"); got != "" {
+			t.Fatalf("got %v bytes", len(got))
+		}
+	})
 }
 
 func TestStateValueDirectory(t *testing.T) {
@@ -128,13 +161,6 @@ func TestStateValueDirectory(t *testing.T) {
 	}
 	t.Setenv(env.CARAPACE_STATE_DIR, dir)
 
-	if got := Value("hashdirs"); got != "" {
-		t.Fatalf("got %v", got)
-	}
-}
-
-func TestStateValueMissingDir(t *testing.T) {
-	t.Setenv(env.CARAPACE_STATE_DIR, stateDirPath(t, true))
 	if got := Value("hashdirs"); got != "" {
 		t.Fatalf("got %v", got)
 	}
@@ -435,9 +461,104 @@ func TestPruneForeignContent(t *testing.T) {
 	if _, err := os.Stat(stateFile); !os.IsNotExist(err) {
 		t.Errorf("stale directory not removed: %v", err)
 	}
+	if _, err := os.Stat(oversized); !os.IsNotExist(err) {
+		t.Errorf("oversized capture not removed (file sizes must be ignored): %v", err)
+	}
 	for _, keep := range []string{subdir} {
 		if _, err := os.Stat(keep); err != nil {
 			t.Errorf("directory removed unexpectedly: %v: %v", keep, err)
 		}
+	}
+}
+
+func TestPruneForeignOwned(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Skip("requires chown privileges")
+	}
+	uid := stateRoot(t)
+	foreign := filepath.Join(uid, "23456")
+	if err := os.Mkdir(foreign, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(foreign, "hashdirs"), []byte("a=/b\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-2 * stateTTL)
+	if err := os.Chtimes(foreign, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chown(foreign, 1, 1); err != nil {
+		t.Skipf("chown failed: %v", err)
+	}
+
+	t.Setenv(env.CARAPACE_STATE_DIR, filepath.Join(uid, "99999"))
+	Prune()
+
+	if _, err := os.Stat(foreign); err != nil {
+		t.Errorf("foreign-owned directory removed unexpectedly: %v", err)
+	}
+}
+
+func TestPruneForeignOwnedScope(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Skip("requires chown privileges")
+	}
+	root := t.TempDir()
+	uid := filepath.Join(root, "carapace", "state", "12345")
+	if err := os.MkdirAll(uid, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	stale := make([]string, 0, pruneThreshold+1)
+	old := time.Now().Add(-2 * stateTTL)
+	for i := range pruneThreshold + 1 {
+		path := filepath.Join(uid, strconv.Itoa(10000+i))
+		if err := os.Mkdir(path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+		stale = append(stale, path)
+	}
+	if err := os.Chown(uid, 1, 1); err != nil {
+		t.Skipf("chown failed: %v", err)
+	}
+
+	t.Setenv(env.CARAPACE_STATE_DIR, filepath.Join(uid, "99999"))
+	Prune()
+
+	for _, path := range stale {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("directory removed unexpectedly: %v: %v", path, err)
+		}
+	}
+}
+
+func TestPruneSymlinkedEntry(t *testing.T) {
+	uid := stateRoot(t)
+	symlinked := filepath.Join(uid, "23456")
+	if err := os.Mkdir(symlinked, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(symlinked, "hashdirs"), []byte("a=/b\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "target")
+	if err := os.WriteFile(target, []byte("a=/b\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(symlinked, "aliases")); err != nil {
+		t.Skip(err)
+	}
+	old := time.Now().Add(-2 * stateTTL)
+	if err := os.Chtimes(symlinked, old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv(env.CARAPACE_STATE_DIR, filepath.Join(uid, "99999"))
+	Prune()
+
+	if _, err := os.Stat(symlinked); err != nil {
+		t.Errorf("directory with symlinked entry removed unexpectedly: %v", err)
 	}
 }

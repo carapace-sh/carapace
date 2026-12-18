@@ -198,6 +198,13 @@ var execDialects = map[string]execDialect{
 		},
 		content: `printf 'ran\n' > "$_carapace_state/marker"`,
 	},
+	"oil": {
+		binary: "osh",
+		wrapper: func(fragment string) string {
+			return "function tf {\n" + fragment + "printf 'STATE=%s\\n' \"$_carapace_state\"\n}\ntf\n"
+		},
+		content: `printf 'ran\n' > "$_carapace_state/marker"`,
+	},
 	"fish": {
 		binary: "fish",
 		wrapper: func(fragment string) string {
@@ -215,7 +222,7 @@ var execDialects = map[string]execDialect{
 	"elvish": {
 		binary: "elvish",
 		wrapper: func(fragment string) string {
-			return "use path\nuse os\nuse runtime\n" + fragment + "print $carapace-state\n"
+			return "use path\nuse runtime\nuse str\n" + fragment + "print $carapace-state\n"
 		},
 		content: `print ran > (path:join $carapace-state marker)`,
 	},
@@ -352,4 +359,53 @@ func findFile(t *testing.T, root, name string) string {
 		t.Fatal(err)
 	}
 	return found
+}
+
+// TestSetupProducers executes the real producer statements (not a
+// custom content like TestSetupExecution) so the dialect-specific
+// capture commands are exercised in their shell.
+func TestSetupProducers(t *testing.T) {
+	for name, dialect := range execDialects {
+		t.Run(name, func(t *testing.T) {
+			binary, err := exec.LookPath(dialect.binary)
+			if err != nil {
+				t.Skipf("%v not available", dialect.binary)
+			}
+
+			clean := t.TempDir()
+			t.Setenv(env.CARAPACE_STATE_BASE, "")
+			t.Setenv("TMPDIR", "")
+			t.Setenv("XDG_RUNTIME_DIR", clean)
+			t.Setenv(env.CARAPACE_STATE_UID, "")
+
+			items := make([]string, 0, 6)
+			for _, item := range []string{Aliases, Builtins, Functions, Jobs, Variables, NamedDirectories} {
+				if _, err := Setup(name, item); err == nil {
+					items = append(items, item)
+				}
+			}
+			fragment, err := Setup(name, items...)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			script := dialect.wrapper(fragment)
+			path := filepath.Join(t.TempDir(), "script")
+			if err := os.WriteFile(path, []byte(script), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(binary, append(dialect.args, path)...)
+			cmd.Env = shellEnv("CARAPACE_STATE_DIR=preexisting")
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("%v: %v", err, string(out))
+			}
+
+			for _, item := range items {
+				if findFile(t, clean, item) == "" {
+					t.Errorf("%v did not write the %v state file: %v", name, item, out)
+				}
+			}
+		})
+	}
 }

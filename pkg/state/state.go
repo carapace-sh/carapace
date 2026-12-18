@@ -8,6 +8,7 @@
 package state
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"path/filepath"
@@ -182,10 +183,17 @@ func stateDirStale(path string) (bool, error) {
 // the expected <runtime>/<Scope>/<uid>/<pid> layout with real scope
 // components; only absolute paths pointing to a regular file are used,
 // so that a tampered value cannot cause arbitrary file reads. Content
-// is truncated at maxStateBytes.
+// is truncated at maxStateBytes; when the truncation cuts mid-line, the
+// partial final line is dropped.
 func Value(name string) string {
 	dir := os.Getenv(env.CARAPACE_STATE_DIR)
 	if dir == "" || !filepath.IsAbs(dir) || !matchesLayout(dir) || !scopeReal(dir) {
+		return ""
+	}
+	// state files are plain leaves of the per-pid directory: refuse
+	// anything with a separator or a parent reference, not just paths
+	// that would escape the root.
+	if name == "" || strings.ContainsAny(name, "/\\") {
 		return ""
 	}
 
@@ -206,9 +214,19 @@ func Value(name string) string {
 		return ""
 	}
 
-	content, err := io.ReadAll(io.LimitReader(f, maxStateBytes))
+	content, err := io.ReadAll(io.LimitReader(f, maxStateBytes+1))
 	if err != nil {
 		return ""
+	}
+	if len(content) > maxStateBytes {
+		// the file is larger than the cap: a truncated final line is
+		// dropped, as a partial token is not a valid state value
+		content = content[:maxStateBytes]
+		if index := bytes.LastIndexByte(content, '\n'); index >= 0 {
+			content = content[:index+1] // keep the complete lines including their newlines
+		} else {
+			content = nil
+		}
 	}
 	return string(content)
 }

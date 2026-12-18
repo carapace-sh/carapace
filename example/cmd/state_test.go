@@ -43,21 +43,21 @@ func TestState(t *testing.T) {
 		s.Env("CARAPACE_SHELL", "bash")
 
 		s.Run("state", "--aliases", "").
-			Expect(carapace.ActionValues("ll", "la").Tag("shell aliases").Usage("ActionAliases()"))
+			Expect(carapace.ActionValues("ll", "la").Uid("bash", "alias").Tag("shell aliases").Usage("ActionAliases()"))
 
 		s.Run("state", "--builtins", "").
-			Expect(carapace.ActionValues("echo", "cd").Tag("shell builtins").Usage("ActionBuiltins()"))
+			Expect(carapace.ActionValues("echo", "cd").Uid("bash", "builtin").Tag("shell builtins").Usage("ActionBuiltins()"))
 
 		s.Run("state", "--functions", "").
-			Expect(carapace.ActionValues("my_func").Tag("shell functions").Usage("ActionFunctions()"))
+			Expect(carapace.ActionValues("my_func").Uid("bash", "function").Tag("shell functions").Usage("ActionFunctions()"))
 
 		s.Run("state", "--functions", "_").
-			Expect(carapace.ActionStyledValuesDescribed("_private_func", "", style.Dim).Tag("shell functions").Usage("ActionFunctions()"))
+			Expect(carapace.ActionStyledValuesDescribed("_private_func", "", style.Dim).Uid("bash", "function").Tag("shell functions").Usage("ActionFunctions()"))
 
 		s.Run("state", "--jobs", "").
-			Expect(carapace.ActionValues("%1", "%2").Tag("job specs").Usage("ActionJobSpecs()"))
+			Expect(carapace.ActionValues("%1", "%2").Uid("bash", "job").Tag("job specs").Usage("ActionJobSpecs()"))
 
 		s.Run("state", "--variables", "").
-			Expect(carapace.ActionValues("PATH", "HOME").Tag("shell variables").Usage("ActionVariables()"))
+			Expect(carapace.ActionValues("PATH", "HOME").Uid("bash", "variable").Tag("shell variables").Usage("ActionVariables()"))
 	})
 }

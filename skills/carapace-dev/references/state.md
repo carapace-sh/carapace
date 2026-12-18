@@ -9,7 +9,7 @@ Reference for carapace's shell state directory mechanism — the `CARAPACE_STATE
 | `pkg/state/state.go` | `Value` reader, `Prune` cleanup, guards |
 | `pkg/state/item.go` | Standard state item name constants |
 | `pkg/state/selected.go` | `Selected` / `SetupSelected` — `CARAPACE_STATE` selection |
-| `pkg/actions/shell/` | `ActionAliases`, `ActionBuiltins`, `ActionFunctions`, `ActionJobSpecs`, `ActionVariables` (mirrors carapace-bin's layout) |
+| `pkg/actions/shell/` | `ActionAliases`, `ActionBuiltins`, `ActionFunctions`, `ActionJobSpecs`, `ActionVariables` (mirrors carapace-bin's layout), carrying `<shell>://<item>/<value>` uids (`bash://builtin/echo`, …) |
 | `pkg/state/base.go` | `Base` / `Uid` — runtime base and uid validation at generation time |
 | `pkg/state/snippet.go` | Per-dialect setup fragments (`state.Setup(shell, items...)`, `state.Snippet(shell, content)`, per-dialect escaping) |
 | `pkg/state/owned_unix.go` | `ownedByCurrentUser` (unix, real uid check) |

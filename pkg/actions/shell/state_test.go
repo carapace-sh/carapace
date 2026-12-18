@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/carapace-sh/carapace"
+	"github.com/carapace-sh/carapace/internal/common"
 	"github.com/carapace-sh/carapace/internal/env"
 )
 
@@ -88,6 +90,46 @@ func TestReadShellKeySizeLimit(t *testing.T) {
 	got := readShellKey("functions")
 	if len(got) != maxStateLines {
 		t.Fatalf("got %d want %d", len(got), maxStateLines)
+	}
+}
+
+func TestActionUids(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "carapace", "state", "12345", "4321")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		"aliases":   "ll\n",
+		"builtins":  "echo\n",
+		"functions": "my_func\n",
+		"jobs":      "%1\n",
+		"variables": "PATH\n",
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv(env.CARAPACE_STATE_DIR, dir)
+	t.Setenv(env.CARAPACE_SHELL, "bash")
+
+	for _, tc := range []struct {
+		action carapace.Action
+		uid    string
+	}{
+		{ActionAliases(), "bash://alias/ll"},
+		{ActionBuiltins(), "bash://builtin/echo"},
+		{ActionFunctions(true), "bash://function/my_func"},
+		{ActionJobSpecs(), "bash://job/1"},
+		{ActionVariables(), "bash://variable/PATH"},
+	} {
+		_, vals := common.FromInvokedAction(tc.action.Invoke(carapace.NewContext("")))
+		if len(vals) != 1 {
+			t.Fatalf("got %v values", len(vals))
+		}
+		if vals[0].Uid != tc.uid {
+			t.Errorf("got %v want %v", vals[0].Uid, tc.uid)
+		}
 	}
 }
 

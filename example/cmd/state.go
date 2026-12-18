@@ -17,7 +17,7 @@ func init() {
 
 	stateCmd.Flags().String("aliases", "", "ActionAliases()")
 	stateCmd.Flags().String("builtins", "", "ActionBuiltins()")
-	stateCmd.Flags().String("functions", "", "ActionFunctions()")
+	stateCmd.Flags().String("functions", "", "ActionFunctions(false)")
 	stateCmd.Flags().String("jobs", "", "ActionJobSpecs()")
 	stateCmd.Flags().String("variables", "", "ActionVariables()")
 

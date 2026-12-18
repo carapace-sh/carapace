@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"net/url"
 	"slices"
 	"strings"
 
@@ -8,7 +9,17 @@ import (
 	"github.com/carapace-sh/carapace/internal/env"
 	"github.com/carapace-sh/carapace/pkg/state"
 	"github.com/carapace-sh/carapace/pkg/style"
+	"github.com/carapace-sh/carapace/pkg/uid"
 )
+
+// shellUid attaches the `<shell>://<tag>/<value>` uid scheme; standalone
+// invocations without an assumed calling shell degrade to no uid.
+func shellUid(action carapace.Action, tag string) carapace.Action {
+	if shell := env.Shell(); shell != "" {
+		return action.Uid(shell, tag)
+	}
+	return action
+}
 
 // ActionBuiltins completes shell builtins
 //
@@ -25,7 +36,7 @@ func ActionBuiltins() carapace.Action {
 		case "zsh":
 			action = action.Filter("-", ".", ":", "[")
 		}
-		return action
+		return shellUid(action, "builtin")
 	}).Tag("shell builtins")
 }
 
@@ -39,12 +50,12 @@ func ActionFunctions(hidden bool) carapace.Action {
 		if !hidden && !strings.HasPrefix(c.Value, "_") {
 			vals = slices.DeleteFunc(vals, func(s string) bool { return strings.HasPrefix(s, "_") })
 		}
-		return carapace.ActionValues(vals...).StyleF(func(s string, sc style.Context) string {
+		return shellUid(carapace.ActionValues(vals...).StyleF(func(s string, sc style.Context) string {
 			if strings.HasPrefix(s, "_") {
 				return style.Dim
 			}
 			return style.Default
-		})
+		}), "function")
 	}).Tag("shell functions")
 }
 
@@ -54,7 +65,13 @@ func ActionFunctions(hidden bool) carapace.Action {
 //	%2
 func ActionJobSpecs() carapace.Action {
 	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
-		return carapace.ActionValues(readShellKey(state.Jobs)...)
+		action := carapace.ActionValues(readShellKey(state.Jobs)...)
+		if shell := env.Shell(); shell != "" {
+			action = action.UidF(func(s string, _ uid.Context) (*url.URL, error) {
+				return uid.UidF(shell, "job")(strings.TrimPrefix(s, "%"), nil) // the % prefix is shell syntax, not part of the identifier
+			})
+		}
+		return action
 	}).Tag("job specs")
 }
 
@@ -64,7 +81,7 @@ func ActionJobSpecs() carapace.Action {
 //	la
 func ActionAliases() carapace.Action {
 	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
-		return carapace.ActionValues(readShellKey(state.Aliases)...)
+		return shellUid(carapace.ActionValues(readShellKey(state.Aliases)...), "alias")
 	}).Tag("shell aliases")
 }
 
@@ -74,6 +91,6 @@ func ActionAliases() carapace.Action {
 //	HOME
 func ActionVariables() carapace.Action {
 	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
-		return carapace.ActionValues(readShellKey(state.Variables)...)
+		return shellUid(carapace.ActionValues(readShellKey(state.Variables)...), "variable")
 	}).Tag("shell variables")
 }

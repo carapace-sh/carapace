@@ -102,20 +102,23 @@ func BenchmarkPruneScan(b *testing.B) {
 }
 
 // BenchmarkPruneRemove measures a full pruning pass removing stale
-// per-pid directories.
+// per-pid directories. The pass destroys its fixture, so every
+// iteration rebuilds it and only the removal is timed.
 func BenchmarkPruneRemove(b *testing.B) {
 	for _, count := range []int{20, 100} {
 		b.Run(strconv.Itoa(count), func(b *testing.B) {
+			var elapsed time.Duration
 			for i := 0; i < b.N; i++ {
-				b.StopTimer()
 				root, own := pruneRoot(b, count, true)
 				entries, err := os.ReadDir(root)
 				if err != nil {
 					b.Fatal(err)
 				}
-				b.StartTimer()
+				start := time.Now()
 				pruneStateDirs(own, entries)
+				elapsed += time.Since(start)
 			}
+			b.ReportMetric(float64(elapsed.Nanoseconds())/float64(b.N*count), "ns/dir")
 		})
 	}
 }

@@ -17,7 +17,7 @@ func stateFragment(invocation string) (string, string) {
 	if err != nil || fragment == "" {
 		return "", invocation
 	}
-	return fragment, fmt.Sprintf("with-env { CARAPACE_STATE_DIR: $carapace_state } {\n        %v\n    }", invocation)
+	return fragment, fmt.Sprintf("with-env { CARAPACE_STATE_DIR: $carapace_state } { %v }", invocation)
 }
 
 func sanitizeName(s string) string {

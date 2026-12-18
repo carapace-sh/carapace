@@ -196,7 +196,7 @@ func BenchmarkFragment(b *testing.B) {
 }
 
 // benchShell writes the script and reports the elapsed time per
-// in-process fragment invocation.
+// in-process fragment invocation, accumulated over b.N shell runs.
 func benchShell(b *testing.B, bench shellBenchmark, script string, verify bool) {
 	b.Helper()
 	binary, err := exec.LookPath(bench.binary)
@@ -214,23 +214,26 @@ func benchShell(b *testing.B, bench shellBenchmark, script string, verify bool) 
 	if err := os.WriteFile(path, []byte(script), 0o600); err != nil {
 		b.Fatal(err)
 	}
-	if os.Getenv("CARAPACE_BENCH_KEEP") != "" {
-		if err := os.WriteFile("/tmp/fragbench-script", []byte(script), 0o600); err != nil {
+	if os.Getenv("CARAPACE_BENCH_KEEP") != "" { // debug: keep the generated script under a unique /tmp path
+		if err := os.WriteFile(filepath.Join(os.TempDir(), fmt.Sprintf("fragbench-%v-%d", bench.binary, os.Getpid())), []byte(script), 0o600); err != nil {
 			b.Fatal(err)
 		}
 	}
 
-	start := time.Now()
-	cmd := exec.Command(binary, append(bench.args, path)...)
-	out, err := cmd.CombinedOutput()
-	elapsed := time.Since(start)
-	if err != nil {
-		b.Fatalf("%v: %v", err, string(out))
+	var elapsed time.Duration
+	for i := 0; i < b.N; i++ {
+		start := time.Now()
+		cmd := exec.Command(binary, append(bench.args, path)...)
+		out, err := cmd.CombinedOutput()
+		elapsed += time.Since(start)
+		if err != nil {
+			b.Fatalf("%v: %v", err, string(out))
+		}
+		if strings.Contains(string(out), "error") {
+			b.Fatalf("script reported an error: %v", string(out))
+		}
+		b.Log(bench.binary, time.Since(start), string(out))
 	}
-	if strings.Contains(string(out), "error") {
-		b.Fatalf("script reported an error: %v", string(out))
-	}
-	b.Log(bench.binary, elapsed, string(out))
 	base := os.Getenv(env.CARAPACE_STATE_BASE)
 	if verify && base != "" && bench.count > 0 {
 		matches, _ := filepath.Glob(filepath.Join(base, "carapace", "state", "*", "*", "functions"))
@@ -244,5 +247,5 @@ func benchShell(b *testing.B, bench shellBenchmark, script string, verify bool) 
 			b.Fatalf("state files not written (functions=%d bytes)", biggest)
 		}
 	}
-	b.ReportMetric(float64(elapsed.Microseconds())/float64(bench.inner), "µs/completion")
+	b.ReportMetric(float64(elapsed.Microseconds())/float64(b.N*bench.inner), "µs/completion")
 }

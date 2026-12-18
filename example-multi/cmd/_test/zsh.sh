@@ -12,7 +12,7 @@ function _example-multi_completer {
     print -l ${(k)aliases} > "$_carapace_state/aliases"
     print -roC1 -- ${(k)builtins} > "$_carapace_state/builtins"
     print -l ${(ok)functions} > "$_carapace_state/functions"
-    print -l ${${(k)jobtexts}/#/%} > "$_carapace_state/jobs"
+    print -l ${${(k)jobtexts}/#/%} > "$_carapace_state/jobs" 2>/dev/null
     print -l ${(ok)parameters} > "$_carapace_state/variables"
   fi
   lines="$(CARAPACE_COMPLINE="${compline}" CARAPACE_STATE_DIR="${_carapace_state}" example-multi "${command}" _carapace zsh 2>/dev/null)"

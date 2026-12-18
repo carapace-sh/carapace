@@ -188,6 +188,12 @@ func Value(name string) string {
 	if dir == "" || !filepath.IsAbs(dir) || !matchesLayout(dir) || !scopeReal(dir) {
 		return ""
 	}
+	// state files are plain leaves of the per-pid directory: refuse
+	// anything with a separator or a parent reference, not just paths
+	// that would escape the root.
+	if name == "" || strings.ContainsAny(name, "/\\") {
+		return ""
+	}
 
 	root, err := os.OpenRoot(filepath.Clean(dir))
 	if err != nil {

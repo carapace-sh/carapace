@@ -7,12 +7,16 @@ import (
 	"testing"
 
 	"github.com/carapace-sh/carapace"
+	"github.com/carapace-sh/carapace/internal/env"
 	"github.com/carapace-sh/carapace/pkg/assert"
 	"github.com/carapace-sh/carapace/pkg/sandbox"
 	"github.com/carapace-sh/carapace/pkg/style"
 )
 
 func testScript(t *testing.T, shell string, file string) {
+	t.Setenv(env.CARAPACE_STATE, "all")
+	t.Setenv(env.CARAPACE_STATE_BASE, "/run/user/1000")
+	t.Setenv(env.CARAPACE_STATE_UID, "1000")
 	if content, err := os.ReadFile(file); err != nil {
 		t.Fatal("failed to read fixture file")
 	} else {
@@ -66,6 +70,24 @@ func TestZsh(t *testing.T) {
 	testScript(t, "zsh", "./_test/zsh.sh")
 }
 
+func TestSnippetWithoutState(t *testing.T) {
+	t.Setenv(env.CARAPACE_STATE, "")
+	t.Setenv(env.CARAPACE_STATE_BASE, "")
+	t.Setenv(env.CARAPACE_STATE_UID, "")
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	t.Setenv("TMPDIR", "")
+	rootCmd.InitDefaultHelpCmd()
+	for _, shell := range []string{"bash", "bash-ble", "elvish", "fish", "nushell", "oil", "xonsh", "zsh"} {
+		s, err := carapace.Gen(rootCmd).Snippet(shell)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(s, "carapace_state") || strings.Contains(s, "CARAPACE_STATE_DIR") {
+			t.Errorf("%v snippet contains a state block although state is unset: %v", shell, s)
+		}
+	}
+}
+
 func TestRoot(t *testing.T) {
 	sandbox.Package(t, "github.com/carapace-sh/carapace/example")(func(s *sandbox.Sandbox) {
 		s.Run("").
@@ -90,6 +112,7 @@ func TestRoot(t *testing.T) {
 					"interspersed", "interspersed example",
 					"multiparts", "multiparts example",
 					"special", "",
+					"state", "state example",
 					"subcommand", "subcommand example",
 				).Tag("other commands"),
 			).ToA())

@@ -1,0 +1,220 @@
+// Package state provides access to the state directory
+// provided by the calling shell through CARAPACE_STATE_DIR.
+//
+// The state directory travels through the environment and must therefore
+// be treated as untrusted; the threat model, the guards in this package
+// and the shell snippets, and the residual risks are documented in
+// skills/carapace-dev/references/state.md.
+package state
+
+import (
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/carapace-sh/carapace/internal/env"
+)
+
+// maxStateBytes caps the content of a state file read by Value;
+// Prune ignores file sizes, so an oversized capture is still removed.
+const maxStateBytes = 1 << 20 // 1 MiB
+
+// stateTTL is how long a state directory may go without a completion before
+// it is pruned. As the calling shell rewrites the state files on every
+// completion, this is a liveness signal rather than a freshness guarantee;
+// a shell that loses its directory simply recreates it on the next
+// completion, so the value can be short.
+const stateTTL = 15 * time.Minute
+
+// pruneThreshold is the number of sibling state directories above which a
+// prune is started, so healthy systems never pay for it.
+const pruneThreshold = 16
+
+// Prune removes state directories of shells that stopped updating
+// them within the TTL. It does nothing unless more sibling state
+// directories than the threshold exist within the same user scope.
+// As the directory is provided through the environment and could
+// therefore point anywhere, it is first verified to follow the
+// expected <runtime>/<Scope>/<uid>/<pid> layout with real scope
+// components.
+func Prune() {
+	dir := os.Getenv(env.CARAPACE_STATE_DIR)
+	if dir == "" || !filepath.IsAbs(dir) || !matchesLayout(dir) || !scopeReal(dir) {
+		return
+	}
+	entries, err := os.ReadDir(filepath.Dir(filepath.Clean(dir)))
+	if err != nil || len(entries) <= pruneThreshold {
+		return
+	}
+	pruneStateDirs(filepath.Clean(dir), entries)
+}
+
+// isNumeric reports whether the name consists of digits only, as the
+// per-pid directories of the companion snippets do; unlike strconv.Atoi
+// it rejects forms like "+5".
+func isNumeric(name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, r := range name {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// matchesLayout reports whether the directory follows the
+// <runtime>/<Scope>/<uid>/<pid> layout of the companion snippets, so
+// that pruning is confined to directories created for this purpose
+// even when the environment variable points elsewhere.
+func matchesLayout(dir string) bool {
+	clean := filepath.Clean(dir)
+	if !isNumeric(filepath.Base(clean)) {
+		return false
+	}
+	uid := filepath.Dir(clean)
+	if !isNumeric(filepath.Base(uid)) {
+		return false
+	}
+	scope := strings.Split(Scope, "/")
+	state := filepath.Dir(uid)
+	return filepath.Base(state) == scope[len(scope)-1] &&
+		filepath.Base(filepath.Dir(state)) == scope[0]
+}
+
+// scopeReal reports whether the scope components of the layout are
+// real directories, with the per-user scope owned by the current user,
+// so that a planted or symlinked path cannot redirect pruning into
+// foreign data.
+func scopeReal(dir string) bool {
+	clean := filepath.Clean(dir)
+	uidDir := filepath.Dir(clean)
+	info, err := os.Lstat(uidDir)
+	if err != nil || !info.IsDir() || !ownedByCurrentUser(info) {
+		return false
+	}
+	for _, path := range []string{filepath.Dir(uidDir), filepath.Dir(filepath.Dir(uidDir))} {
+		info, err := os.Lstat(path)
+		if err != nil || !info.IsDir() {
+			return false
+		}
+	}
+	return true
+}
+
+// pruneStateDirs removes per-pid state directories whose newest state file is
+// older than the TTL. Only numeric directories owned by the current user and
+// containing only state files are considered, so unexpected content in the
+// parent directory is left alone.
+func pruneStateDirs(dir string, entries []os.DirEntry) {
+	base := filepath.Base(dir)
+	parent := filepath.Dir(dir)
+
+	for _, entry := range entries {
+		if !isNumeric(entry.Name()) || !entry.IsDir() || entry.Name() == base {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil || !ownedByCurrentUser(info) {
+			continue
+		}
+		path := filepath.Join(parent, entry.Name())
+		if stale, err := stateDirStale(path); err == nil && stale && matchesStateFiles(path) {
+			_ = os.RemoveAll(path)
+		}
+	}
+}
+
+// matchesStateFiles reports whether the directory content matches the state
+// file pattern: only regular files, as written by the companion snippets.
+// Anything else marks the directory as not ours, so that a tampered
+// environment variable cannot cause unrelated data to be removed. File
+// sizes are ignored, so an oversized capture is still pruned.
+func matchesStateFiles(path string) bool {
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return false
+	}
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+	}
+	return true
+}
+
+// stateDirStale reports whether the newest file within the directory is
+// older than the TTL. The directory itself is the fallback when empty, as
+// overwriting a file does not update the directory modification time.
+func stateDirStale(path string) (bool, error) {
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return false, err
+	}
+
+	var newest time.Time
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		if info.ModTime().After(newest) {
+			newest = info.ModTime()
+		}
+	}
+	if newest.IsZero() {
+		info, err := os.Stat(path)
+		if err != nil {
+			return false, err
+		}
+		newest = info.ModTime()
+	}
+	return time.Since(newest) > stateTTL, nil
+}
+
+// Value returns the content of a state file from the directory
+// provided by the calling shell through CARAPACE_STATE_DIR.
+// As the environment value is untrusted, it is first verified to follow
+// the expected <runtime>/<Scope>/<uid>/<pid> layout with real scope
+// components; only absolute paths pointing to a regular file are used,
+// so that a tampered value cannot cause arbitrary file reads. Content
+// is truncated at maxStateBytes.
+func Value(name string) string {
+	dir := os.Getenv(env.CARAPACE_STATE_DIR)
+	if dir == "" || !filepath.IsAbs(dir) || !matchesLayout(dir) || !scopeReal(dir) {
+		return ""
+	}
+	// state files are plain leaves of the per-pid directory: refuse
+	// anything with a separator or a parent reference, not just paths
+	// that would escape the root.
+	if name == "" || strings.ContainsAny(name, "/\\") {
+		return ""
+	}
+
+	root, err := os.OpenRoot(filepath.Clean(dir))
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = root.Close() }()
+
+	f, err := root.Open(name)
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = f.Close() }()
+
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
+
+	content, err := io.ReadAll(io.LimitReader(f, maxStateBytes))
+	if err != nil {
+		return ""
+	}
+	return string(content)
+}

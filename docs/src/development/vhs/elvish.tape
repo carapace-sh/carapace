@@ -12,4 +12,5 @@ Set Shell "elvish"
 Hide
 Type@10ms "eval (example _carapace elvish|slurp)" Enter
 Type@10ms "clear" Enter
+Sleep 1s
 Show

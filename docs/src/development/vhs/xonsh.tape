@@ -12,4 +12,5 @@ Set Shell "xonsh"
 Hide
 Type@10ms "exec($(example _carapace xonsh))" Enter
 Type@10ms "clear" Enter
+Sleep 1s
 Show

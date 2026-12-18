@@ -10,8 +10,8 @@ Reference for carapace's shell state directory mechanism — the `CARAPACE_STATE
 | `pkg/state/item.go` | Standard state item name constants |
 | `pkg/state/selected.go` | `Selected` / `SetupSelected` — `CARAPACE_STATE` selection |
 | `pkg/actions/shell/` | `ActionAliases`, `ActionBuiltins`, `ActionFunctions`, `ActionJobSpecs`, `ActionVariables` (mirrors carapace-bin's layout) |
-| `pkg/state/base.go` | `Base` runtime-base validation at generation time, per-dialect escaping |
-| `pkg/state/snippet.go` | Per-dialect setup fragments (`state.Setup(shell, items...)`, `state.Snippet(shell, content)`) |
+| `pkg/state/base.go` | `Base` / `Uid` — runtime base and uid validation at generation time |
+| `pkg/state/snippet.go` | Per-dialect setup fragments (`state.Setup(shell, items...)`, `state.Snippet(shell, content)`, per-dialect escaping) |
 | `pkg/state/owned_unix.go` | `ownedByCurrentUser` (unix, real uid check) |
 | `pkg/state/owned_other.go` | `ownedByCurrentUser` (always false — state is unix-only) |
 | `internal/shell/zsh/snippet.go` | Inline zsh state setup + `hashdirs` writer |
@@ -22,7 +22,7 @@ Some state cannot be passed through the environment: the zsh `hash -d` table (na
 
 ## Selection
 
-`CARAPACE_STATE` gates the state mechanism at snippet-generation time: unset or empty selects nothing (no state block is generated at all), `all` selects every item the shell provides, otherwise a comma-separated list of item names with unknown names failing generation. `state.Selected(shell)` expands the variable and `state.SetupSelected(shell)` returns the fragment, or an empty one when nothing is selected or no base exists. Every shell snippet writes exactly the selected items and passes `CARAPACE_STATE_DIR` to its carapace invocation only when the block is present; the state directory is shared per shell process, so the items are available to every integration running in that session.
+`CARAPACE_STATE` gates the state mechanism at snippet-generation time: unset or empty selects nothing (no state block is generated at all), `all` selects every item the shell provides, otherwise a comma-separated list of item names with unknown names failing generation. `state.Selected(shell)` expands the variable and `state.SetupSelected(shell)` returns the fragment, or an empty one when nothing is selected or no base exists. Every shell snippet writes exactly the selected items and passes `CARAPACE_STATE_DIR` to its carapace invocation only when the block is present; the state directory is shared per shell process, so the items are available to every integration running in that session. This replaces the removed always-on `CARAPACE_ZSH_HASH_DIRS` mechanism: the zsh `hashdirs` item (named-directory completion) is now opt-in and requires snippet regeneration.
 
 `all` excludes items whose producers are expensive on a shell (fish aliases, where the `alias` builtin re-renders every function definition; ~50ms per completion with a large session, see BenchmarkFragment); those remain selectable through an explicit list.
 
@@ -38,24 +38,24 @@ Standard state items are defined as file name constants in `pkg/state/item.go` (
 
 - `<runtime>`: validated once at snippet-generation time in Go (`state.Base()`): the first of `$XDG_RUNTIME_DIR` and `$TMPDIR` that is an absolute, real (non-symlinked) directory owned by the current user and not writable by group or others. The validated base is baked into the generated snippet; when nothing qualifies, no state block is generated at all. Under XDG this is a root-owned, mode-700 directory per user.
 - `carapace/state`: the shared scope, defined by `state.Scope` (`"carapace/state"`).
-- `<uid>`: per-user scope (`id -u`).
+- `<uid>`: per-user scope, resolved once at generation time by `state.Uid()` like the base (`CARAPACE_STATE_UID` overrides it for tests).
 - `<pid>`: per-shell directory, recreated by every shell instance. The shell rewrites its state files on every completion, so directory/file mtime is a liveness signal.
 
 ## Security Model
 
 The runtime base is validated once at snippet-generation time by the same Go primitives the reader and pruner use, so the shell never evaluates the base itself; the state directory still travels through the environment (`CARAPACE_STATE_DIR`) at completion time, so the read side keeps treating it as untrusted. The defense is layered:
 
-### Go side — generation (`Base`)
+### Go side — generation (`Base`, `Uid`)
 
-`state.Base()` runs once when a snippet is generated, not on every completion:
+`state.Base()` and `state.Uid()` run once when a snippet is generated, not on every completion:
 
 - **Candidate list** (`basePolicy`) — `$XDG_RUNTIME_DIR` first, `$TMPDIR` as fallback; making XDG mandatory later is a one-entry change.
 - **Reality** — the base must be an absolute path to a real (Lstat, so non-symlinked) directory.
 - **Ownership** — the base must be owned by the current user (`ownedByCurrentUser`, the same primitive the reader and pruner use).
 - **No group/other write access** — `perm&0o022 == 0`, which the shell could not check portably; this is what makes planting below the base impossible for other local users.
 - **Shape** — values containing newlines are refused, as they would break every embedded string literal.
-- **`CARAPACE_STATE_BASE`** — test-only override, used verbatim without validation so golden fixtures stay byte-stable across machines.
-- **Escaping** — the validated base is escaped via `shlex.Escape` per dialect before being baked into the fragments' string literals.
+- **`CARAPACE_STATE_BASE` / `CARAPACE_STATE_UID`** — test-only overrides, used verbatim without validation so golden fixtures stay byte-stable across machines.
+- **Escaping** — the validated base is escaped via `shlex.Escape` per dialect before being baked into the fragments' string literals; the uid is a numeric string from `os.Getuid()`. Baking the uid keeps it out of the fragments' hot path (no `id -u` fork per completion) and avoids platform-specific uid lookups inside the shell.
 
 ### Go side — reads (`Value`)
 
@@ -80,15 +80,15 @@ The runtime base is validated once at snippet-generation time by the same Go pri
 
 ### Shell side — writes (snippet fragments)
 
-`state.Setup(shell, items...)` splices the dialect-specific setup around the producer statements of the requested state items (which run *only* when the checks pass); `state.Snippet(shell, content)` is the underlying free-form variant. All dialects start from the baked base, resolve only `<uid>` and `<pid>` at runtime, `mkdir` the per-pid directory, and verify the leaf before use:
+`state.Setup(shell, items...)` splices the dialect-specific setup around the producer statements of the requested state items (which run *only* when the checks pass); `state.Snippet(shell, content)` is the underlying free-form variant. All dialects start from the baked base and uid, resolve only `<pid>` at runtime, `mkdir` the per-pid directory, and verify the leaf before use:
 
 | Dialect | state path construction | content gating | failure behavior |
 |---------|------------------------|----------------|-------|
-| bash, bash-ble, oil, zsh | `"<base>/carapace/state/$(id -u)/$$"` | `mkdir -m 700 -p` success | content skipped, read side rejects the path |
-| fish | `"<base>/carapace/state/"(id -u)"/"$fish_pid` | `mkdir -m 700 -p` success | content skipped, read side rejects the path |
-| nushell | `path join` from the baked base, `$nu.pid`, `chmod 700` | `mkdir` + `chmod` success | content skipped, read side rejects the path |
-| elvish | `path:join` from the baked base, `$pid` | `mkdir -p -m 700` success | content skipped, read side rejects the path |
-| xonsh | `os.path.join` from the baked base, `os.getpid()` | `os.makedirs` success | content skipped, read side rejects the path |
+| bash, bash-ble, oil, zsh | `"<base>/carapace/state/<uid>/$$"` | `mkdir -m 700 -p` success | content skipped, read side rejects the path |
+| fish | `"<base>/carapace/state/<uid>/"$fish_pid` | `mkdir -m 700 -p` success | content skipped, read side rejects the path |
+| nushell | `path join` from the baked base and uid, `$nu.pid`, `chmod 700` | `mkdir` + `chmod` success | content skipped, read side rejects the path |
+| elvish | `path:join` from the baked base and uid, `$pid` | `mkdir -p -m 700` success | content skipped, read side rejects the path |
+| xonsh | `os.path.join` from the baked base and uid, `os.getpid()` | `os.makedirs` success | content skipped, read side rejects the path |
 
 Notes:
 
@@ -108,7 +108,7 @@ Notes:
 - **PID reuse.** A recycled PID within the TTL window may collide with a dead shell's directory; the new shell rewrites the files anyway, so the impact is limited to briefly inheriting old content. There is also a small race where a pruning process decides staleness just before a recycling shell recreates the directory; the shell simply recreates it on the next completion.
 - **Intermediate directory modes.** `mkdir -m 700 -p` applies the mode only to the leaf; the `carapace`, `carapace/state`, and `<uid>` intermediates inherit the umask (typically 0755), so other local users can list open shells' PIDs when the base itself is world-listable. State file content stays protected by the 700 leaf.
 - **Async pruning is best-effort.** `Prune` runs in a fire-and-forget goroutine (`complete.go`) and a very fast completion process may exit before it finishes; the next completion retries. This keeps the completion latency unaffected.
-- **Fixated base can go stale.** The baked base is regenerated only when the snippet is regenerated; if the runtime location changes afterwards (e.g. dotfiles synced to a machine with a different uid), `mkdir` fails or the read side refuses and state silently degrades until the snippet is regenerated. Passing only a PID (recomputing the path on the Go side) was considered and rejected: the shell still needs the path to write files, and a `_carapace state` subcommand to centralize writes would double the per-completion process spawns.
+- **Fixated base or uid can go stale.** The baked base and uid are regenerated only when the snippet is regenerated; if the runtime location or the uid changes afterwards (e.g. dotfiles synced to a machine with a different uid), `mkdir` fails or the read side refuses and state silently degrades until the snippet is regenerated. Passing only a PID (recomputing the path on the Go side) was considered and rejected: the shell still needs the path to write files, and a `_carapace state` subcommand to centralize writes would double the per-completion process spawns.
 
 ## Benchmarks
 

@@ -3,7 +3,7 @@ _example-multi_completer() {
   local command="${COMP_WORDS[0]}"
   local compline="${COMP_LINE:0:${COMP_POINT}}"
   local IFS=$'\n'
-  local _carapace_state="/run/user/1000/carapace/state/$(id -u)/$$"
+  local _carapace_state="/run/user/1000/carapace/state/1000/$$"
   if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; then
     alias | sed 's/alias //' | sed 's/=.*//' > "$_carapace_state/aliases"
     compgen -b > "$_carapace_state/builtins"

@@ -1,7 +1,7 @@
 let example_completer = {|place|
     # backwards compatible workaround for positional completer input, see nushell #18791
     let spans = (if ($place | describe) =~ "record" { $place.command } else { $place })
-    let carapace_state = ("/run/user/1000" | path join carapace state (id -u | into string) ($nu.pid | into string))
+    let carapace_state = ("/run/user/1000" | path join carapace state 1000 ($nu.pid | into string))
     try {
       mkdir $carapace_state
       ^chmod 700 $carapace_state

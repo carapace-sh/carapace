@@ -60,7 +60,7 @@ def _%[1]v_completer(context):
     return result
 
 add_one_completer('%[1]v', _%[1]v_completer, 'start')
-`, strings.ReplaceAll(defaultName, "-", "__"), shlex.Escape(uid.Executable(), shlex.Xonsh), strings.Join(complete, ", "), "", snippetFuncs, stateKwarg, cstate.Indent(fragment, "    "))
+`, strings.ReplaceAll(defaultName, "-", "__"), shlex.Escape(uid.Executable(), shlex.Xonsh), strings.Join(complete, ", "), "", snippetFuncs, stateKwarg, cstate.Indent(strings.TrimRight(fragment, "\n"), "    ")+"\n")
 }
 
 // SnippetSingle creates a single-command xonsh completion script.
@@ -101,5 +101,5 @@ def _%v_completer(context):
         return result
 
 add_one_completer('%v', _%v_completer, 'start')
-`, functionName, command, shlex.Escape(command, shlex.Xonsh), cstate.Indent(fragment, "        "), invocation, stateKwarg, command, functionName)
+`, functionName, command, shlex.Escape(command, shlex.Xonsh), cstate.Indent(strings.TrimRight(fragment, "\n"), "        ")+"\n", invocation, stateKwarg, command, functionName)
 }

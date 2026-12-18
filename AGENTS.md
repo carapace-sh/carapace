@@ -361,6 +361,7 @@ Key env vars (see `internal/env/env.go`):
 - `CARAPACE_TOOLTIP` — enable tooltip style
 - `CARAPACE_DESCRIPTION_LENGTH` — max description length (default 80)
 - `CARAPACE_STATE` — state items to capture in generated snippets (`all` or comma-separated names)
+- `CARAPACE_STATE_BASE` / `CARAPACE_STATE_UID` — test-only overrides of the state runtime base and uid
 - `CARAPACE_STATE_DIR` — state directory provided by the calling shell
 - `NO_COLOR` / `CLICOLOR=0` — disable colors
 

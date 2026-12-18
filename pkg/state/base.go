@@ -3,6 +3,7 @@ package state
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/carapace-sh/carapace/internal/env"
@@ -41,4 +42,17 @@ func baseValid(dir string) bool {
 		return false
 	}
 	return true
+}
+
+// Uid returns the uid baked into the per-user scope of the state
+// directory: CARAPACE_STATE_UID overrides it verbatim for tests.
+// Resolving it at generation time (like Base) keeps the value out of
+// the fragments' hot path and avoids platform-specific uid lookups
+// inside the shell; when it is stale the fragments' mkdir guard fails
+// and state degrades, like a stale base.
+func Uid() string {
+	if override := os.Getenv(env.CARAPACE_STATE_UID); override != "" {
+		return override
+	}
+	return strconv.Itoa(os.Getuid())
 }

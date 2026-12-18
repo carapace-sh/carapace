@@ -16,6 +16,7 @@ import (
 func testScript(t *testing.T, shell string, file string) {
 	t.Setenv(env.CARAPACE_STATE, "all")
 	t.Setenv(env.CARAPACE_STATE_BASE, "/run/user/1000")
+	t.Setenv(env.CARAPACE_STATE_UID, "1000")
 	if content, err := os.ReadFile(file); err != nil {
 		t.Fatal("failed to read fixture file")
 	} else {

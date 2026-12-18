@@ -44,7 +44,7 @@ Load the reference that matches your task. When in doubt, load multiple referenc
 | Conditionals, Arch, Os, Executable, File, CompletingPath, UnlessF, Context predicates, pkg/condition | [references/conditionals.md](references/conditionals.md) |
 | _carapace CLI, command.go, addCompletionCommand, spec, style set, export re-invocation, PositionalAnyCompletion, multi-completer, WithSubcommands, WithDefault, WithSnippetFuncs, rewriteArgs, multi.Snippet | [references/command-cli.md](references/command-cli.md) |
 | Mock, Mock struct, NewMock, Dir, Replies, CacheDir, WorkDir, t interface, Reply mechanism, sandbox integration | [references/mock.md](references/mock.md) |
-|| State directory, CARAPACE_STATE, CARAPACE_STATE_DIR, Prune, Snippet fragments, Setup catalog, shell state actions, hashdirs, E2BIG, threat model | [references/state.md](references/state.md) |
+| State directory, CARAPACE_STATE, CARAPACE_STATE_DIR, Prune, Snippet fragments, Setup catalog, shell state actions, hashdirs, E2BIG, threat model | [references/state.md](references/state.md) |
 
 ## Quick Guide
 

@@ -4,7 +4,7 @@ _example-multi_completer() {
   export COMP_POINT
   export COMP_TYPE
   export COMP_WORDBREAKS
-  local _carapace_state="/run/user/1000/carapace/state/$(id -u)/$$"
+  local _carapace_state="/run/user/1000/carapace/state/1000/$$"
   if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; then
     compgen -a > "$_carapace_state/aliases"
     compgen -b > "$_carapace_state/builtins"

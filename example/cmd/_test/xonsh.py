@@ -6,7 +6,7 @@ def _example_completer(context):
     """carapace completer for example"""
     if context.completing_command('example'):
         import os
-        carapace_state = os.path.join('/run/user/1000', 'carapace', 'state', str(os.getuid()), str(os.getpid()))
+        carapace_state = os.path.join('/run/user/1000', 'carapace', 'state', '1000', str(os.getpid()))
         try:
             os.makedirs(carapace_state, mode=0o700, exist_ok=True)
         
@@ -16,7 +16,7 @@ def _example_completer(context):
             with open(os.path.join(carapace_state, 'variables'), 'w') as f: f.write('\n'.join(__xonsh__.env.keys()))
         except Exception:
             pass
-        
+
         from json import loads
         from xonsh.completers.tools import sub_proc_get_output, RichCompletion
 

@@ -28,6 +28,7 @@ const (
 	CARAPACE_STATE              = "CARAPACE_STATE"              // state items to capture in the generated snippets
 	CARAPACE_STATE_BASE         = "CARAPACE_STATE_BASE"         // overrides the state directory runtime base for tests
 	CARAPACE_STATE_DIR          = "CARAPACE_STATE_DIR"          // directory provided by the calling shell for passing state files
+	CARAPACE_STATE_UID          = "CARAPACE_STATE_UID"          // overrides the state directory uid for tests
 	CARAPACE_TOOLTIP            = "CARAPACE_TOOLTIP"            // enable tooltip style
 	CARAPACE_UNFILTERED         = "CARAPACE_UNFILTERED"         // skip the final filtering step
 	CARAPACE_ZSH_STYLE_LIMIT    = "CARAPACE_ZSH_STYLE_LIMIT"    // max values to style in zsh

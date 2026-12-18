@@ -1,11 +1,12 @@
 package shell
 
 import (
-	"os"
 	"slices"
 	"strings"
 
 	"github.com/carapace-sh/carapace"
+	"github.com/carapace-sh/carapace/internal/env"
+	"github.com/carapace-sh/carapace/pkg/state"
 	"github.com/carapace-sh/carapace/pkg/style"
 )
 
@@ -15,8 +16,8 @@ import (
 //	cd
 func ActionBuiltins() carapace.Action {
 	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
-		action := carapace.ActionValues(readShellKey("builtins")...)
-		switch os.Getenv("CARAPACE_SHELL") {
+		action := carapace.ActionValues(readShellKey(state.Builtins)...)
+		switch env.Shell() {
 		case "bash":
 			action = action.Filter(".", ":", "[")
 		case "fish":
@@ -34,7 +35,7 @@ func ActionBuiltins() carapace.Action {
 //	_my_private_func
 func ActionFunctions(hidden bool) carapace.Action {
 	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
-		vals := readShellKey("functions")
+		vals := readShellKey(state.Functions)
 		if !hidden && !strings.HasPrefix(c.Value, "_") {
 			vals = slices.DeleteFunc(vals, func(s string) bool { return strings.HasPrefix(s, "_") })
 		}
@@ -53,7 +54,7 @@ func ActionFunctions(hidden bool) carapace.Action {
 //	%2
 func ActionJobSpecs() carapace.Action {
 	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
-		return carapace.ActionValues(readShellKey("jobs")...)
+		return carapace.ActionValues(readShellKey(state.Jobs)...)
 	}).Tag("job specs")
 }
 
@@ -63,7 +64,7 @@ func ActionJobSpecs() carapace.Action {
 //	la
 func ActionAliases() carapace.Action {
 	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
-		return carapace.ActionValues(readShellKey("aliases")...)
+		return carapace.ActionValues(readShellKey(state.Aliases)...)
 	}).Tag("shell aliases")
 }
 
@@ -73,6 +74,6 @@ func ActionAliases() carapace.Action {
 //	HOME
 func ActionVariables() carapace.Action {
 	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
-		return carapace.ActionValues(readShellKey("variables")...)
+		return carapace.ActionValues(readShellKey(state.Variables)...)
 	}).Tag("shell variables")
 }

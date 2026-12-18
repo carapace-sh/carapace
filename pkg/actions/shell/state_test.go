@@ -1,3 +1,5 @@
+//go:build unix
+
 package shell
 
 import (
@@ -55,8 +57,11 @@ func TestReadShellKeyMissingFile(t *testing.T) {
 }
 
 func TestReadShellKeyRejectsSymlink(t *testing.T) {
-	dir := t.TempDir()
-	target := filepath.Join(dir, "target")
+	dir := filepath.Join(t.TempDir(), "carapace", "state", "12345", "4321")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "target")
 	if err := os.WriteFile(target, []byte("secret\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

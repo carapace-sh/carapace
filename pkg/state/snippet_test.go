@@ -1,3 +1,5 @@
+//go:build unix
+
 package state
 
 import (
@@ -234,7 +236,8 @@ func shellEnv(extra ...string) []string {
 	for _, entry := range os.Environ() {
 		if strings.HasPrefix(entry, "XDG_RUNTIME_DIR=") ||
 			strings.HasPrefix(entry, "TMPDIR=") ||
-			strings.HasPrefix(entry, env.CARAPACE_STATE_BASE+"=") {
+			strings.HasPrefix(entry, env.CARAPACE_STATE_BASE+"=") ||
+			strings.HasPrefix(entry, env.CARAPACE_STATE_UID+"=") {
 			continue
 		}
 		result = append(result, entry)

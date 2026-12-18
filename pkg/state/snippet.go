@@ -64,15 +64,15 @@ func Snippet(shell, content string) (string, error) {
 	}
 	switch shell {
 	case "bash", "bash-ble", "oil", "zsh":
-		return splice(posixPrefix(shlex.Escape(base, shlex.Bash)), content, posixSuffix, "  "), nil
+		return splice(posixPrefix(shlex.Escape(base, shlex.Bash), Uid()), content, posixSuffix, "  "), nil
 	case "fish":
-		return splice(fishPrefix(shlex.Escape(base, shlex.Fish)), content, fishSuffix, "  "), nil
+		return splice(fishPrefix(shlex.Escape(base, shlex.Fish), Uid()), content, fishSuffix, "  "), nil
 	case "nushell":
-		return splice(nushellPrefix(shlex.Escape(base, shlex.Nushell)), content, nushellSuffix, "  "), nil
+		return splice(nushellPrefix(shlex.Escape(base, shlex.Nushell), Uid()), content, nushellSuffix, "  "), nil
 	case "elvish":
-		return splice(elvishPrefix(shlex.Escape(base, shlex.Elvish)), content, elvishSuffix, "  "), nil
+		return splice(elvishPrefix(shlex.Escape(base, shlex.Elvish), Uid()), content, elvishSuffix, "  "), nil
 	case "xonsh":
-		return splice(xonshPrefix(shlex.Escape(base, shlex.Xonsh)), content, xonshSuffix, "    "), nil
+		return splice(xonshPrefix(shlex.Escape(base, shlex.Xonsh), Uid()), content, xonshSuffix, "    "), nil
 	default:
 		return "", fmt.Errorf("unsupported shell: %v", shell)
 	}
@@ -97,46 +97,46 @@ func splice(prefix, content, suffix, indent string) string {
 	return b.String()
 }
 
-func posixPrefix(base string) string {
-	return fmt.Sprintf(`local _carapace_state="%v/%v/$(id -u)/$$"
-if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; then`, base, Scope)
+func posixPrefix(base, uid string) string {
+	return fmt.Sprintf(`local _carapace_state="%v/%v/%v/$$"
+if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; then`, base, Scope, uid)
 }
 
 var posixSuffix = `fi`
 
-func fishPrefix(base string) string {
-	return fmt.Sprintf(`set --local _carapace_state "%v/%v/"(id -u)"/"$fish_pid
-if mkdir -m 700 -p "$_carapace_state" 2>/dev/null`, base, Scope)
+func fishPrefix(base, uid string) string {
+	return fmt.Sprintf(`set --local _carapace_state "%v/%v/%v/"$fish_pid
+if mkdir -m 700 -p "$_carapace_state" 2>/dev/null`, base, Scope, uid)
 }
 
 var fishSuffix = `end`
 
-func nushellPrefix(base string) string {
-	return fmt.Sprintf(`let carapace_state = ("%v" | path join carapace state (id -u | into string) ($nu.pid | into string))
+func nushellPrefix(base, uid string) string {
+	return fmt.Sprintf(`let carapace_state = ("%v" | path join carapace state %v ($nu.pid | into string))
 try {
   mkdir $carapace_state
   ^chmod 700 $carapace_state
-`, base)
+`, base, uid)
 }
 
 var nushellSuffix = `} catch { }`
 
-func elvishPrefix(base string) string {
-	return fmt.Sprintf(`var carapace-state = (path:join "%v" carapace state (to-string (num (id -u))) (to-string (num $pid)))
+func elvishPrefix(base, uid string) string {
+	return fmt.Sprintf(`var carapace-state = (path:join "%v" carapace state %v (to-string (num $pid)))
 try {
   var carapace-ctx = (runtime:context)
   mkdir -p -m 700 $carapace-state 2>/dev/null
-`, base)
+`, base, uid)
 }
 
 var elvishSuffix = `} catch { }`
 
-func xonshPrefix(base string) string {
+func xonshPrefix(base, uid string) string {
 	return fmt.Sprintf(`import os
-carapace_state = os.path.join('%v', 'carapace', 'state', str(os.getuid()), str(os.getpid()))
+carapace_state = os.path.join('%v', 'carapace', 'state', '%v', str(os.getpid()))
 try:
     os.makedirs(carapace_state, mode=0o700, exist_ok=True)
-`, base)
+`, base, uid)
 }
 
 var xonshSuffix = `except Exception:
@@ -163,10 +163,10 @@ var shellProducers = map[string]map[string]string{
 		Variables:        `print -l ${(ok)parameters} > "$_carapace_state/variables"`,
 	},
 	"fish": {
-		Aliases:   `alias | string replace -r 'alias ' '' | string replace -r '=.*' '' > "$_carapace_state/aliases"`,
+		Aliases:   `alias | string replace -r '^alias ' '' | string split -f1 " " > "$_carapace_state/aliases"`,
 		Builtins:  `builtin --names > "$_carapace_state/builtins"`,
 		Functions: `functions --all > "$_carapace_state/functions"`,
-		Jobs:      `jobs 2>/dev/null | string match -r '^\d+\s+\d+\s+(running|stopped|suspended|continued)' | string replace -r '^(\d+).*' '%$1' > "$_carapace_state/jobs"`,
+		Jobs:      `jobs 2>/dev/null | string replace -rf '^(\d+)\s+\S+\s+\S+\s+(running|stopped|suspended|continued).*' '%$1' > "$_carapace_state/jobs"`,
 		Variables: `set --names > "$_carapace_state/variables"`,
 	},
 	"nushell": {

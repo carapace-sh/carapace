@@ -8,7 +8,7 @@ def _example__multi_completer(context):
         return
 
     import os
-    carapace_state = os.path.join('/run/user/1000', 'carapace', 'state', str(os.getuid()), str(os.getpid()))
+    carapace_state = os.path.join('/run/user/1000', 'carapace', 'state', '1000', str(os.getpid()))
     try:
         os.makedirs(carapace_state, mode=0o700, exist_ok=True)
     
@@ -18,7 +18,7 @@ def _example__multi_completer(context):
         with open(os.path.join(carapace_state, 'variables'), 'w') as f: f.write('\n'.join(__xonsh__.env.keys()))
     except Exception:
         pass
-        from json import loads
+    from json import loads
     from xonsh.completers.tools import sub_proc_get_output, RichCompletion
 
     output, _ = sub_proc_get_output(

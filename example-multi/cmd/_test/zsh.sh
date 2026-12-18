@@ -6,7 +6,7 @@ function _example-multi_completer {
   local IFS=$'\n'
   local lines
 
-  local _carapace_state="/run/user/1000/carapace/state/$(id -u)/$$"
+  local _carapace_state="/run/user/1000/carapace/state/1000/$$"
   if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; then
     hash -d > "$_carapace_state/hashdirs" 2>/dev/null
     print -l ${(k)aliases} > "$_carapace_state/aliases"

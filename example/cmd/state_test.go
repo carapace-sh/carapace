@@ -3,6 +3,7 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/carapace-sh/carapace"
@@ -35,9 +36,11 @@ func stateDir(t *testing.T) string {
 
 func TestState(t *testing.T) {
 	sandbox.Package(t, "github.com/carapace-sh/carapace/example")(func(s *sandbox.Sandbox) {
+		if runtime.GOOS == "windows" { // state is unix-only (ownedByCurrentUser)
+			t.Skip("state directories are not supported on windows")
+		}
 		s.Env("CARAPACE_STATE_DIR", stateDir(t))
 		s.Env("CARAPACE_SHELL", "bash")
-		s.Env("HOME", os.Getenv("HOME"))
 
 		s.Run("state", "--aliases", "").
 			Expect(carapace.ActionValues("ll", "la").Tag("shell aliases").Usage("ActionAliases()"))

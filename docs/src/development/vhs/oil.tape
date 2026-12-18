@@ -12,5 +12,6 @@ Set Shell "osh"
 Hide
 Type@10ms "source <(example _carapace oil)" Enter
 Type@10ms "clear" Enter
+Sleep 1s
 Show
 

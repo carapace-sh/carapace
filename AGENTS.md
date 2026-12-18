@@ -113,12 +113,14 @@ cobra command invoked with _carapace subcommand
   match/                    Prefix matching (CARAPACE_MATCH env)
   assert/                   Test assertions with myers diff
   cache/ /key/              Cache key types
+  actions/shell/            Completion actions for shell state items (aliases, builtins, functions, jobs, variables)
   condition/                Conditional completion helpers
   ps/                       Shell detection from process tree
   execlog/                  exec.Command wrapper with logging
   util/                     HasVolumePrefix, etc.
   x/                        Cross-package hooks (ClearStorage, Complete)
   xdg/                      XDG directory resolution
+  state/                    Shell state directory (CARAPACE_STATE_DIR: Base, Setup, Selected, Value, Prune)
   traverse/                 Context type for external traverse callbacks
 
 /example/                    Integration test app (posix mode)
@@ -142,6 +144,7 @@ cobra command invoked with _carapace subcommand
     references/shell-zsh.md      Zsh deep dive
     references/pflag.md          carapace-pflag extensions (from carapace-pflag repo)
     references/bridge.md         carapace-bridge internals (from carapace-bridge repo)
+    references/state.md          State directory: snippet fragments, Prune, security model
   bash/                      Bash shell in-depth reference
     SKILL.md                      Entry point with routing table
     references/completion.md       Bash programmable completion
@@ -357,6 +360,9 @@ Key env vars (see `internal/env/env.go`):
 - `CARAPACE_HIDDEN` — show hidden items: comma-separated keywords (`hidden`=cmds/flags, `carapace`=`_carapace`, `dotfiles`)
 - `CARAPACE_TOOLTIP` — enable tooltip style
 - `CARAPACE_DESCRIPTION_LENGTH` — max description length (default 80)
+- `CARAPACE_STATE` — state items to capture in generated snippets (`all` or comma-separated names)
+- `CARAPACE_STATE_BASE` / `CARAPACE_STATE_UID` — test-only overrides of the state runtime base and uid
+- `CARAPACE_STATE_DIR` — state directory provided by the calling shell
 - `NO_COLOR` / `CLICOLOR=0` — disable colors
 
 ## Shell Skill Maintenance

@@ -24,8 +24,8 @@
 ────────────────────────────────────────────────────────────────────────────────
 > example action
          action       compat       group        modifier     special
-         alias        completion   help         multiparts   subcommand
-         chain        flag         interspersed plugin
+         alias        completion   help         multiparts   state
+         chain        flag         interspersed plugin       subcommand
          action example
 
 

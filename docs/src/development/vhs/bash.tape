@@ -12,4 +12,5 @@ Set Shell "bash"
 Hide
 Type@10ms "source <(example _carapace bash)" Enter
 Type@10ms "clear" Enter
+Sleep 1s
 Show

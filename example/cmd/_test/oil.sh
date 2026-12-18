@@ -2,7 +2,15 @@
 _example_completion() {
   local compline="${COMP_LINE:0:${COMP_POINT}}"
   local IFS=$'\n'
-  mapfile -t COMPREPLY < <(CARAPACE_COMPLINE="$compline" example _carapace oil)
+  local _carapace_state="/run/user/1000/carapace/state/$(id -u)/$$"
+  if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; then
+    alias | sed 's/alias //' | sed 's/=.*//' > "$_carapace_state/aliases"
+    compgen -b > "$_carapace_state/builtins"
+    compgen -A function > "$_carapace_state/functions"
+    jobs 2>/dev/null | while read -r line; do [[ $line =~ \[([0-9]+)\] ]] && echo "%${BASH_REMATCH[1]}"; done > "$_carapace_state/jobs"
+    compgen -v > "$_carapace_state/variables"
+  fi
+  mapfile -t COMPREPLY < <(CARAPACE_COMPLINE="$compline" CARAPACE_STATE_DIR="${_carapace_state}" example _carapace oil)
   [[ "${COMPREPLY[@]}" == "" ]] && COMPREPLY=() # fix for mapfile creating a non-empty array from empty command output
   [[ ${COMPREPLY[0]} == *[/=@:.,$'\001'] ]] && compopt -o nospace
   # TODO use mapfile

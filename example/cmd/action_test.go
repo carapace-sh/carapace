@@ -36,6 +36,7 @@ func TestAction(t *testing.T) {
 		s.Run("action", "--commands", "s").
 			Expect(carapace.ActionValuesDescribed(
 				"special", "",
+				"state", "state example",
 				"subcommand", "subcommand example",
 			).Suffix(" ").
 				NoSuffix().

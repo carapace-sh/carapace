@@ -7,12 +7,15 @@ import (
 	"testing"
 
 	"github.com/carapace-sh/carapace"
+	"github.com/carapace-sh/carapace/internal/env"
 	"github.com/carapace-sh/carapace/pkg/assert"
 	"github.com/carapace-sh/carapace/pkg/sandbox"
 	"github.com/carapace-sh/carapace/pkg/style"
 )
 
 func testScript(t *testing.T, shell string, file string) {
+	t.Setenv(env.CARAPACE_STATE, "all")
+	t.Setenv(env.CARAPACE_STATE_BASE, "/run/user/1000")
 	if content, err := os.ReadFile(file); err != nil {
 		t.Fatal("failed to read fixture file")
 	} else {

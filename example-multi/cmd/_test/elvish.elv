@@ -13,7 +13,7 @@ put example-multi identify convert | each {|c|
           print (str:join "\n" $carapace-ctx[jobs]) > (path:join $carapace-state jobs)
           print (str:join "\n" $carapace-ctx[variables]) > (path:join $carapace-state variables)
         } catch { }
-                with [E:CARAPACE_STATE_DIR = $carapace-state] { example-multi $c _carapace elvish (all $arg) } | from-json | each {|completion|
+        with [E:CARAPACE_STATE_DIR = $carapace-state] { example-multi $c _carapace elvish (all $arg) } | from-json | each {|completion|
     		put $completion[Messages] | all (one) | each {|m|
     			edit:notify (styled "error: " red)$m
     		}

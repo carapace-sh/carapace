@@ -61,7 +61,7 @@ func SnippetMulti(names []string, defaultName string, snippetFuncs string) strin
         }
     }%[4]v
 }
-`, defaultName, call, strings.Join(quoted, " "), windowsSnippet, snippetFuncs, cstate.Indent(fragment, "        "), imports)
+`, defaultName, call, strings.Join(quoted, " "), windowsSnippet, snippetFuncs, cstate.Indent(strings.TrimRight(fragment, "\n"), "        ")+"\n", imports)
 }
 
 // SnippetSingle creates a single-command elvish completion script.
@@ -97,5 +97,5 @@ func SnippetSingle(command string, explicitCommand bool) string {
 		}
     }
 }%[3]v
-`, shlex.Quote(command, shlex.Elvish), invocation, windowsSnippet, imports, cstate.Indent(fragment, "    "))
+`, shlex.Quote(command, shlex.Elvish), invocation, windowsSnippet, imports, cstate.Indent(strings.TrimRight(fragment, "\n"), "    ")+"\n")
 }

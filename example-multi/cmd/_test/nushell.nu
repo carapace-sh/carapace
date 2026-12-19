@@ -10,7 +10,7 @@ let example__multi_completer = {|place|
       (help commands | where category == "" | get name | each { split row " " | first } | uniq  | str join "\n") | save -f ($carapace_state | path join "functions")
       (scope variables | get name | uniq | str join "\n") | save -f ($carapace_state | path join "variables")
     } catch { }
-        with-env { CARAPACE_STATE_DIR: $carapace_state } { example-multi $spans.0 _carapace nushell ...$spans | from json }
+    with-env { CARAPACE_STATE_DIR: $carapace_state } { example-multi $spans.0 _carapace nushell ...$spans | from json }
 }
 
 mut current = (($env | default {} config).config | default {} completions)

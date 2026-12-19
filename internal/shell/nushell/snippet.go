@@ -47,7 +47,7 @@ $current.completions.external = ($current.completions.external
     | upsert completer { if $in == null { $%[1]v_completer } else { $in } })
 
 $env.config = $current
-`, sanitizeName(defaultName), wrapped, "", snippetFuncs, cstate.Indent(fragment, "    "))
+`, sanitizeName(defaultName), wrapped, "", snippetFuncs, cstate.Indent(strings.TrimRight(fragment, "\n"), "    ")+"\n")
 }
 
 // SnippetSingle creates a single-command nushell completion script.
@@ -73,7 +73,7 @@ $current.completions.external = ($current.completions.external
     | upsert completer { if $in == null { $%[2]v_completer } else { $in } })
 
 $env.config = $current
-`, wrapped, sanitizeName(command), shlex.Quote(command, shlex.Nushell), cstate.Indent(fragment, "    "))
+`, wrapped, sanitizeName(command), shlex.Quote(command, shlex.Nushell), cstate.Indent(strings.TrimRight(fragment, "\n"), "    ")+"\n")
 	}
 
 	invocation := fmt.Sprintf("%v _carapace nushell ...$spans | from json", shlex.Quote(uid.Executable(), shlex.Nushell))
@@ -82,5 +82,5 @@ $env.config = $current
     # backwards compatible workaround for positional completer input, see nushell #18791
     let spans = (if ($place | describe) =~ "record" { $place.command } else { $place })
 %v    %v
-}`, sanitizeName(command), cstate.Indent(fragment, "    "), wrapped)
+}`, sanitizeName(command), cstate.Indent(strings.TrimRight(fragment, "\n"), "    ")+"\n", wrapped)
 }

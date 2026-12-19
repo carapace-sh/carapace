@@ -69,11 +69,11 @@ func SnippetMulti(names []string, defaultName string, snippetFuncs string) strin
 // (for multi-completer subcommands). When false, the executable is invoked
 // without an explicit command (standalone mode).
 func SnippetSingle(command string, explicitCommand bool) string {
-	invocation := fmt.Sprintf("%v _carapace elvish (all $arg)", shlex.Quote(uid.Executable(), shlex.Elvish))
-	imports, fragment, invocation := stateCall(invocation)
+	call := fmt.Sprintf("%v _carapace elvish (all $arg)", shlex.Quote(uid.Executable(), shlex.Elvish))
 	if explicitCommand {
-		invocation = fmt.Sprintf("%v %v _carapace elvish (all $arg)", shlex.Quote(uid.Executable(), shlex.Elvish), shlex.Quote(command, shlex.Elvish))
+		call = fmt.Sprintf("%v %v _carapace elvish (all $arg)", shlex.Quote(uid.Executable(), shlex.Elvish), shlex.Quote(command, shlex.Elvish))
 	}
+	imports, fragment, invocation := stateCall(call)
 
 	windowsSnippet := ""
 	if runtime.GOOS == "windows" {

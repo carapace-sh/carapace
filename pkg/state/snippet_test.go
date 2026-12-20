@@ -26,6 +26,34 @@ func TestBase(t *testing.T) {
 		}
 	})
 
+	t.Run("override-relative", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_BASE, "relative/path")
+		t.Setenv("XDG_RUNTIME_DIR", "")
+		t.Setenv("TMPDIR", "")
+		if got := Base(); got != "" {
+			t.Errorf("got %v", got)
+		}
+	})
+
+	t.Run("override-newline", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_BASE, "/somewhere\n/over/the/rainbow")
+		t.Setenv("XDG_RUNTIME_DIR", "")
+		t.Setenv("TMPDIR", "")
+		if got := Base(); got != "" {
+			t.Errorf("got %v", got)
+		}
+	})
+
+	t.Run("override-invalid-disables", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_BASE, "relative/path")
+		clean := t.TempDir()
+		t.Setenv("XDG_RUNTIME_DIR", clean)
+		t.Setenv("TMPDIR", "")
+		if got := Base(); got != "" {
+			t.Errorf("got %v", got)
+		}
+	})
+
 	t.Run("xdg", func(t *testing.T) {
 		t.Setenv(env.CARAPACE_STATE_BASE, "")
 		t.Setenv("TMPDIR", "")
@@ -129,6 +157,36 @@ func TestBase(t *testing.T) {
 		t.Setenv("TMPDIR", "")
 		t.Setenv("XDG_RUNTIME_DIR", "/tmp")
 		if got := Base(); got != "" {
+			t.Errorf("got %v", got)
+		}
+	})
+}
+
+func TestUid(t *testing.T) {
+	t.Run("override", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_UID, "12345")
+		if got := Uid(); got != "12345" {
+			t.Errorf("got %v", got)
+		}
+	})
+
+	t.Run("override-numeric-only", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_UID, `1000"; touch /tmp/pwned; echo "`)
+		if got := Uid(); got != strconv.Itoa(os.Getuid()) {
+			t.Errorf("got %v", got)
+		}
+	})
+
+	t.Run("override-signed", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_UID, "+5")
+		if got := Uid(); got != strconv.Itoa(os.Getuid()) {
+			t.Errorf("got %v", got)
+		}
+	})
+
+	t.Run("unset", func(t *testing.T) {
+		t.Setenv(env.CARAPACE_STATE_UID, "")
+		if got := Uid(); got != strconv.Itoa(os.Getuid()) {
 			t.Errorf("got %v", got)
 		}
 	})

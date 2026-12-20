@@ -16,12 +16,17 @@ var basePolicy = []string{"XDG_RUNTIME_DIR", "TMPDIR"}
 // Base returns the runtime base for state directories: the first
 // entry of basePolicy that is an absolute path to a real
 // (non-symlinked) directory owned by the current user and not
-// writable by group or others. CARAPACE_STATE_BASE overrides it
-// verbatim for tests. Returns "" when nothing qualifies, so the
+// writable by group or others. CARAPACE_STATE_BASE overrides it for
+// tests, but must still be an absolute, newline-free path — anything
+// else disables state, so a broken override cannot end up in the
+// generated snippets. Returns "" when nothing qualifies, so the
 // state feature degrades to no state.
 func Base() string {
 	if override := os.Getenv(env.CARAPACE_STATE_BASE); override != "" {
-		return override
+		if filepath.IsAbs(override) && !strings.ContainsAny(override, "\n\r") {
+			return override
+		}
+		return ""
 	}
 	for _, name := range basePolicy {
 		dir := os.Getenv(name)
@@ -45,13 +50,15 @@ func baseValid(dir string) bool {
 }
 
 // Uid returns the uid baked into the per-user scope of the state
-// directory: CARAPACE_STATE_UID overrides it verbatim for tests.
+// directory: CARAPACE_STATE_UID overrides it for tests, but must be
+// numeric — anything else is ignored, so a crafted override cannot
+// end up in the generated snippets.
 // Resolving it at generation time (like Base) keeps the value out of
 // the fragments' hot path and avoids platform-specific uid lookups
 // inside the shell; when it is stale the fragments' mkdir guard fails
 // and state degrades, like a stale base.
 func Uid() string {
-	if override := os.Getenv(env.CARAPACE_STATE_UID); override != "" {
+	if override := os.Getenv(env.CARAPACE_STATE_UID); isNumeric(override) {
 		return override
 	}
 	return strconv.Itoa(os.Getuid())

@@ -32,7 +32,7 @@ func Selected(shell string) ([]string, error) {
 
 	producers := shellProducers[shell]
 	items := make([]string, 0, len(catalog))
-	if value == "all" {
+	if strings.TrimSpace(value) == "all" {
 		var excluded []string
 		if exclusions, ok := allExclusions[shell]; ok {
 			excluded = exclusions
@@ -55,6 +55,9 @@ func Selected(shell string) ([]string, error) {
 		}
 		if _, ok := producers[name]; !ok {
 			return nil, fmt.Errorf("shell %v does not provide state item %q", shell, name)
+		}
+		if slices.Contains(items, name) {
+			continue
 		}
 		items = append(items, name)
 	}

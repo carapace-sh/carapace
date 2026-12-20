@@ -2,6 +2,7 @@ package state
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	shlex "github.com/carapace-sh/carapace-shlex/v2"
@@ -18,17 +19,27 @@ const Scope = "carapace/state"
 // generation time and writes the given standard state items as state
 // files. An empty fragment is returned when no validated base exists,
 // so consumers omit the state block entirely. An error is returned
-// for unsupported shells, for items the shell does not provide and
-// when no items are given.
+// for unsupported shells, for items the shell does not provide, and
+// when no items are given (regardless of whether a base exists).
+// Duplicate items are written once, like the CARAPACE_STATE selection.
 func Setup(shell string, items ...string) (string, error) {
-	producers := shellProducers[shell]
+	producers, ok := shellProducers[shell]
+	if !ok {
+		return "", fmt.Errorf("unsupported shell %q", shell)
+	}
 	content := make([]string, 0, len(items))
 	for _, item := range items {
 		statement, ok := producers[item]
 		if !ok {
 			return "", fmt.Errorf("shell %v does not provide state item %q", shell, item)
 		}
+		if slices.Contains(content, statement) {
+			continue
+		}
 		content = append(content, statement)
+	}
+	if len(content) == 0 {
+		return "", fmt.Errorf("no state items for shell %v", shell)
 	}
 	return Snippet(shell, strings.Join(content, "\n"))
 }
@@ -168,7 +179,7 @@ var shellProducers = map[string]map[string]string{
 		Aliases:   `alias | string replace -r '^alias ' '' | string split -f1 " " > "$_carapace_state/aliases"`,
 		Builtins:  `builtin --names > "$_carapace_state/builtins"`,
 		Functions: `functions --all > "$_carapace_state/functions"`,
-		Jobs:      `jobs 2>/dev/null | string replace -rf '^(\d+)\s+\S+\s+\S+\s+(running|stopped|suspended|continued).*' '%$1' > "$_carapace_state/jobs"`,
+		Jobs:      `jobs 2>/dev/null | string replace -rf '^(\d+)\s+\S+\s+\S+\s+(running|stopped|suspended|continued).*' '%$1' > "$_carapace_state/jobs"`, // jobs table format requires fish >= 4; older fish yields no job entries
 		Variables: `set --names > "$_carapace_state/variables"`,
 	},
 	"nushell": {

@@ -107,6 +107,28 @@ func TestSelectedEmptyItem(t *testing.T) {
 	}
 }
 
+func TestSelectedAllTrimmed(t *testing.T) {
+	t.Setenv(env.CARAPACE_STATE, " all ")
+	items, err := Selected("bash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(items, Aliases) {
+		t.Fatalf("got %v", items)
+	}
+}
+
+func TestSelectedDuplicates(t *testing.T) {
+	t.Setenv(env.CARAPACE_STATE, "aliases,aliases,jobs")
+	items, err := Selected("bash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 2 {
+		t.Fatalf("got %v", items)
+	}
+}
+
 func TestSetupSelectedUnset(t *testing.T) {
 	t.Setenv(env.CARAPACE_STATE, "")
 	t.Setenv(env.CARAPACE_STATE_BASE, "/run/user/1000")

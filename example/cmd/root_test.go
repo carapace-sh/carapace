@@ -82,7 +82,7 @@ func TestSnippetWithoutState(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(s, "carapace_state") || strings.Contains(s, "CARAPACE_STATE_DIR") {
+		if strings.Contains(s, "carapace_state") || strings.Contains(s, "carapace-state") || strings.Contains(s, "CARAPACE_STATE_DIR") {
 			t.Errorf("%v snippet contains a state block although state is unset: %v", shell, s)
 		}
 	}

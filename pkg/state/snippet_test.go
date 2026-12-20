@@ -203,6 +203,16 @@ func TestSetupErrors(t *testing.T) {
 	if _, err := Setup("bash", NamedDirectories); err == nil || !strings.Contains(err.Error(), "does not provide") {
 		t.Fatalf("expected missing producer error, got %v", err)
 	}
+	if _, err := Setup("bash"); err == nil {
+		t.Fatal("expected error for no items")
+	}
+	fragment, err := Setup("bash", Aliases, Aliases, Builtins)
+	if err != nil {
+		t.Fatalf("expected duplicate items to be written once, got %v", err)
+	}
+	if strings.Count(fragment, posixProducers()[Aliases]) != 1 {
+		t.Fatal("expected duplicate items to be written once")
+	}
 }
 
 func TestSetupNoBase(t *testing.T) {

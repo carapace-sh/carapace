@@ -49,24 +49,44 @@ func IsShell(shell string) bool {
 	return slices.Contains(shells, shell)
 }
 
+// shellSnippets generates the completion snippet per shell; the
+// `export` format is not a shell.
+var shellSnippets = map[string]func(cmd *cobra.Command) string{
+	"bash":       bash.Snippet,
+	"bash-ble":   bash_ble.Snippet,
+	"cmd-clink":  cmd_clink.Snippet,
+	"export":     export.Snippet,
+	"fish":       fish.Snippet,
+	"elvish":     elvish.Snippet,
+	"nushell":    nushell.Snippet,
+	"oil":        oil.Snippet,
+	"powershell": powershell.Snippet,
+	"tcsh":       tcsh.Snippet,
+	"xonsh":      xonsh.Snippet,
+	"zsh":        zsh.Snippet,
+}
+
+// shellFuncs formats completion values per shell; the `export`
+// format is not a shell.
+var shellFuncs = map[string]func(currentWord string, meta common.Meta, values common.RawValues) string{
+	"bash":       bash.ActionRawValues,
+	"bash-ble":   bash_ble.ActionRawValues,
+	"cmd-clink":  cmd_clink.ActionRawValues,
+	"fish":       fish.ActionRawValues,
+	"elvish":     elvish.ActionRawValues,
+	"export":     export.ActionRawValues,
+	"nushell":    nushell.ActionRawValues,
+	"oil":        oil.ActionRawValues,
+	"powershell": powershell.ActionRawValues,
+	"tcsh":       tcsh.ActionRawValues,
+	"xonsh":      xonsh.ActionRawValues,
+	"zsh":        zsh.ActionRawValues,
+}
+
 // Snippet creates completion script for given shell.
 func Snippet(cmd *cobra.Command, shell string) (string, error) {
 	if shell == "" {
 		shell = ps.DetermineShell()
-	}
-	shellSnippets := map[string]func(cmd *cobra.Command) string{
-		"bash":       bash.Snippet,
-		"bash-ble":   bash_ble.Snippet,
-		"cmd-clink":  cmd_clink.Snippet,
-		"export":     export.Snippet,
-		"fish":       fish.Snippet,
-		"elvish":     elvish.Snippet,
-		"nushell":    nushell.Snippet,
-		"oil":        oil.Snippet,
-		"powershell": powershell.Snippet,
-		"tcsh":       tcsh.Snippet,
-		"xonsh":      xonsh.Snippet,
-		"zsh":        zsh.Snippet,
 	}
 	if s, ok := shellSnippets[shell]; ok {
 		if name := cmd.Root().Name(); !shlex.IsBareWord(name, shlex.Format(shell)) {
@@ -85,20 +105,6 @@ func Snippet(cmd *cobra.Command, shell string) (string, error) {
 }
 
 func Value(shell string, value string, meta common.Meta, values common.RawValues) string { // TODO use context instead?
-	shellFuncs := map[string]func(currentWord string, meta common.Meta, values common.RawValues) string{
-		"bash":       bash.ActionRawValues,
-		"bash-ble":   bash_ble.ActionRawValues,
-		"cmd-clink":  cmd_clink.ActionRawValues,
-		"fish":       fish.ActionRawValues,
-		"elvish":     elvish.ActionRawValues,
-		"export":     export.ActionRawValues,
-		"nushell":    nushell.ActionRawValues,
-		"oil":        oil.ActionRawValues,
-		"powershell": powershell.ActionRawValues,
-		"tcsh":       tcsh.ActionRawValues,
-		"xonsh":      xonsh.ActionRawValues,
-		"zsh":        zsh.ActionRawValues,
-	}
 	if f, ok := shellFuncs[shell]; ok {
 		if env.ColorDisabled() {
 			style.Carapace.Value = style.Default

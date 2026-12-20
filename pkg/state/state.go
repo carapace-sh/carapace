@@ -88,12 +88,17 @@ func matchesLayout(dir string) bool {
 
 // scopeReal reports whether the scope components of the layout are
 // real directories, with the per-user scope owned by the current user,
-// so that a planted or symlinked path cannot redirect pruning into
-// foreign data.
+// so that a planted or symlinked path cannot redirect reads or pruning
+// into foreign data. This includes the leaf itself: a symlinked
+// per-pid directory is rejected, as os.OpenRoot would resolve it.
 func scopeReal(dir string) bool {
 	clean := filepath.Clean(dir)
+	info, err := os.Lstat(clean)
+	if err != nil || !info.IsDir() {
+		return false
+	}
 	uidDir := filepath.Dir(clean)
-	info, err := os.Lstat(uidDir)
+	info, err = os.Lstat(uidDir)
 	if err != nil || !info.IsDir() || !ownedByCurrentUser(info) {
 		return false
 	}

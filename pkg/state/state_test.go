@@ -85,6 +85,31 @@ func TestStateValueScopeSymlink(t *testing.T) {
 	}
 }
 
+func TestStateValueLeafSymlink(t *testing.T) {
+	// a symlinked per-pid directory would be resolved by os.OpenRoot,
+	// redirecting reads into attacker-chosen content
+	root := t.TempDir()
+	leaf := filepath.Join(root, "carapace", "state", "12345", "4321")
+	if err := os.MkdirAll(filepath.Dir(leaf), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	foreign := filepath.Join(t.TempDir(), "foreign")
+	if err := os.Mkdir(foreign, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(foreign, "hashdirs"), []byte("secret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(foreign, leaf); err != nil {
+		t.Skip(err)
+	}
+	t.Setenv(env.CARAPACE_STATE_DIR, leaf)
+
+	if got := Value("hashdirs"); got != "" {
+		t.Fatalf("got %v", got)
+	}
+}
+
 func TestStateValueMissingFile(t *testing.T) {
 	t.Setenv(env.CARAPACE_STATE_DIR, stateDirPath(t, true))
 	if got := Value("hashdirs"); got != "" {
@@ -338,6 +363,9 @@ func TestPrune(t *testing.T) {
 		stale = append(stale, path)
 	}
 
+	if err := os.Mkdir(filepath.Join(uid, "99999"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv(env.CARAPACE_STATE_DIR, filepath.Join(uid, "99999"))
 	Prune()
 
@@ -453,6 +481,10 @@ func TestPruneForeignContent(t *testing.T) {
 		if err := os.Mkdir(path, 0o700); err != nil {
 			t.Fatal(err)
 		}
+	}
+
+	if err := os.Mkdir(filepath.Join(uid, "99999"), 0o700); err != nil {
+		t.Fatal(err)
 	}
 
 	t.Setenv(env.CARAPACE_STATE_DIR, filepath.Join(uid, "99999"))

@@ -3,6 +3,7 @@ package shell
 import (
 	"fmt"
 	"os/exec"
+	"slices"
 	"sort"
 	"strings"
 
@@ -26,6 +27,27 @@ import (
 	"github.com/carapace-sh/carapace/pkg/style"
 	"github.com/spf13/cobra"
 )
+
+// shells lists the supported shells. The `export` format is not a
+// shell and excluded.
+var shells = []string{
+	"bash",
+	"bash-ble",
+	"cmd-clink",
+	"elvish",
+	"fish",
+	"nushell",
+	"oil",
+	"powershell",
+	"tcsh",
+	"xonsh",
+	"zsh",
+}
+
+// IsShell reports whether the given name is a supported shell.
+func IsShell(shell string) bool {
+	return slices.Contains(shells, shell)
+}
 
 // Snippet creates completion script for given shell.
 func Snippet(cmd *cobra.Command, shell string) (string, error) {

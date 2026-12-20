@@ -6,6 +6,7 @@ import (
 
 	"github.com/carapace-sh/carapace/internal/config"
 	"github.com/carapace-sh/carapace/internal/env"
+	"github.com/carapace-sh/carapace/internal/shell"
 	"github.com/carapace-sh/carapace/internal/shell/bash"
 	"github.com/carapace-sh/carapace/internal/shell/cmd_clink"
 	"github.com/carapace-sh/carapace/internal/shell/compline"
@@ -19,32 +20,39 @@ func complete(cmd *cobra.Command, args []string) (string, error) {
 	go state.Prune()
 
 	if len(args) > 0 {
+		if shell.IsShell(args[0]) {
+			env.AssumeShell(args[0]) // let consumers see the calling shell unless `CARAPACE_SHELL` overrides it
+		}
 		if _, ok := bash.CompLine(); ok {
-			// bash passes the command line through `COMP_LINE` instead of arguments
-			LOG.Printf("COMP_LINE is %#v", os.Getenv("COMP_LINE"))
-			LOG.Printf("COMP_POINT is %#v", os.Getenv("COMP_POINT"))
-			LOG.Printf("COMP_WORDBREAKS is %#v", os.Getenv("COMP_WORDBREAKS"))
-			var err error
-			args, err = bash.Patch(args) // handle redirects
-			LOG.Printf("patching args to %#v", args)
-			if err != nil {
-				context := NewContext(args...)
-				if _, ok := err.(bash.RedirectError); ok {
-					LOG.Printf("completing redirect target for %#v", args)
-					return ActionFiles().Invoke(context).value(args[0], args[len(args)-1]), nil
+			// bash passes the command line through `COMP_LINE` instead of arguments.
+			// `export` invocations pass already-lexed arguments and inherit COMP_LINE
+			// of the calling shell, so they must never be patched.
+			if shell.IsShell(args[0]) {
+				LOG.Printf("COMP_LINE is %#v", os.Getenv("COMP_LINE"))
+				LOG.Printf("COMP_POINT is %#v", os.Getenv("COMP_POINT"))
+				LOG.Printf("COMP_WORDBREAKS is %#v", os.Getenv("COMP_WORDBREAKS"))
+				var err error
+				args, err = bash.Patch(args) // handle redirects
+				LOG.Printf("patching args to %#v", args)
+				if err != nil {
+					context := NewContext(args...)
+					if _, ok := err.(bash.RedirectError); ok {
+						LOG.Printf("completing redirect target for %#v", args)
+						return ActionFiles().Invoke(context).value(args[0], args[len(args)-1]), nil
+					}
+					return ActionMessage(err.Error()).Invoke(context).value(args[0], args[len(args)-1]), nil
 				}
-				return ActionMessage(err.Error()).Invoke(context).value(args[0], args[len(args)-1]), nil
 			}
 		} else if _, ok := env.LookupCompline(); ok {
 			// these shells pass the command line through `CARAPACE_COMPLINE` instead of
 			// arguments; the shell argument only selects the output format and might
-			// differ from the calling shell, so patch based on the latter
-			shell := env.Shell() // `CARAPACE_SHELL` overrides the assumed calling shell
-			if shell == "" {
-				shell = args[0]
+			// differ from the calling shell, so patch based on the latter.
+			// `export` invocations pass already-lexed arguments and inherit the
+			// compline of the calling shell, so they must never be patched.
+			if shell.IsShell(args[0]) {
+				args = compline.Patch(args, env.Shell()) // assumed from the shell argument at entry; an explicit `CARAPACE_SHELL` overrides it
+				LOG.Printf("patching args to %#v", args)
 			}
-			args = compline.Patch(args, shell)
-			LOG.Printf("patching args to %#v", args)
 		}
 	}
 

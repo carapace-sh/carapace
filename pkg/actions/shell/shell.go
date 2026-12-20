@@ -18,7 +18,7 @@ func ActionBuiltins() carapace.Action {
 	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
 		action := carapace.ActionValues(readShellKey(state.Builtins)...)
 		switch env.Shell() {
-		case "bash":
+		case "bash", "bash-ble", "oil": // POSIX compgen builtins
 			action = action.Filter(".", ":", "[")
 		case "fish":
 			action = action.Filter("-", ".", ":", "[", "_")

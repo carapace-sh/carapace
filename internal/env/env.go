@@ -24,7 +24,7 @@ const (
 	CARAPACE_MERGEFLAGS         = "CARAPACE_MERGEFLAGS"         // merge flags to single tag group
 	CARAPACE_NOSPACE            = "CARAPACE_NOSPACE"            // nospace suffixes
 	CARAPACE_SANDBOX            = "CARAPACE_SANDBOX"            // mock context for sandbox tests
-	CARAPACE_SHELL              = "CARAPACE_SHELL"              // overrides the assumed calling shell for compline patching
+	CARAPACE_SHELL              = "CARAPACE_SHELL"              // overrides the assumed calling shell for its consumers (compline patching, shell state actions)
 	CARAPACE_STATE              = "CARAPACE_STATE"              // state items to capture in the generated snippets
 	CARAPACE_STATE_BASE         = "CARAPACE_STATE_BASE"         // overrides the state directory runtime base for tests
 	CARAPACE_STATE_DIR          = "CARAPACE_STATE_DIR"          // directory provided by the calling shell for passing state files
@@ -136,6 +136,17 @@ func LookupCompline() (string, bool) {
 // Shell overrides the assumed calling shell for compline patching.
 func Shell() string {
 	return os.Getenv(CARAPACE_SHELL)
+}
+
+// AssumeShell sets CARAPACE_SHELL to the given calling shell unless the
+// override is already set. The completion entry point calls it with the
+// shell the snippet invoked the command as, so consumers (compline
+// patching, shell state actions) see the calling shell while an
+// explicit CARAPACE_SHELL still takes precedence.
+func AssumeShell(shell string) {
+	if os.Getenv(CARAPACE_SHELL) == "" && shell != "" {
+		_ = os.Setenv(CARAPACE_SHELL, shell)
+	}
 }
 
 func Unfiltered() bool {

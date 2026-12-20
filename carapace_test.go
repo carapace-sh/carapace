@@ -3,9 +3,11 @@ package carapace
 import (
 	"encoding/json"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/carapace-sh/carapace/internal/env"
 	"github.com/carapace-sh/carapace/pkg/assert"
 	"github.com/carapace-sh/carapace/pkg/uid"
 	"github.com/spf13/cobra"
@@ -203,6 +205,137 @@ func TestSnippet(t *testing.T) {
 
 	if _, err := Gen(cmd).Snippet("unknown"); err == nil {
 		t.Error("unknown shell should fail")
+	}
+}
+
+func TestAssumeShell(t *testing.T) {
+	cmd := &cobra.Command{Use: "root"}
+
+	t.Setenv(env.CARAPACE_SHELL, "")
+	if _, err := complete(cmd, []string{"bash", "root", ""}); err != nil {
+		t.Fatal(err)
+	}
+	if shell := env.Shell(); shell != "bash" {
+		t.Errorf("expected assumed shell 'bash', got %q", shell)
+	}
+
+	t.Setenv(env.CARAPACE_SHELL, "")
+	if _, err := complete(cmd, []string{"export", "root", ""}); err != nil {
+		t.Fatal(err)
+	}
+	if shell := env.Shell(); shell != "" {
+		t.Errorf("expected no assumed shell for the export format, got %q", shell)
+	}
+
+	t.Setenv(env.CARAPACE_SHELL, "zsh")
+	if _, err := complete(cmd, []string{"bash", "root", ""}); err != nil {
+		t.Fatal(err)
+	}
+	if shell := env.Shell(); shell != "zsh" {
+		t.Errorf("expected explicit shell 'zsh' to override the assumption, got %q", shell)
+	}
+}
+
+func TestAssumeShellExportNotPatched(t *testing.T) {
+	// an `export` invocation (ActionExecute or a bridge) inherits both the assumed
+	// shell and the compline of the calling shell: its already-lexed arguments must
+	// not be replaced with the words of that compline
+	cmd := &cobra.Command{
+		Use: "embedded",
+		Run: func(cmd *cobra.Command, args []string) {},
+	}
+	Gen(cmd).PositionalCompletion(
+		ActionValues("embeddedPositional1"),
+		ActionValues("embeddedP2 with space"),
+	)
+
+	t.Setenv(env.CARAPACE_SHELL, "bash")
+	t.Setenv("CARAPACE_COMPLINE", `example action embeddedP1 "embeddedP2 with `)
+
+	invocation := []string{"export", "embedded", "embeddedP1", "embeddedP2 with "}
+	expected, err := complete(cmd, invocation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(expected, "embeddedP2 with space") {
+		t.Errorf("expected embedded completion, got %q", expected)
+	}
+}
+
+func TestAssumeShellComplinePatched(t *testing.T) {
+	// a shell-format invocation with `CARAPACE_COMPLINE` set: the compline
+	// replaces the arguments, and the assumed shell selects its lexer
+	cmd := &cobra.Command{
+		Use: "example",
+		Run: func(cmd *cobra.Command, args []string) {},
+	}
+	Gen(cmd).PositionalCompletion(
+		ActionValues("first"),
+		ActionValues("embeddedP2 with space"),
+	)
+
+	t.Setenv(env.CARAPACE_SHELL, "")
+	t.Setenv("CARAPACE_COMPLINE", `example first "embeddedP2 with `)
+
+	// the arguments are placeholders: patching replaces them with the compline's words
+	s, err := complete(cmd, []string{"zsh", "example"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(s, "embeddedP2 with space") {
+		t.Errorf("expected completion from the patched compline, got %q", s)
+	}
+}
+
+func TestCompleteBashCompLine(t *testing.T) {
+	// bash passes the command line through `COMP_LINE`/`COMP_POINT` instead of
+	// arguments: patching replaces them with the lexed words
+	cmd := &cobra.Command{
+		Use: "example",
+		Run: func(cmd *cobra.Command, args []string) {},
+	}
+	Gen(cmd).PositionalCompletion(
+		ActionValues("first"),
+		ActionValues("embeddedP2 with space"),
+	)
+
+	compline := `example first "embeddedP2 with `
+	t.Setenv("COMP_LINE", compline)
+	t.Setenv("COMP_POINT", strconv.Itoa(len(compline)))
+
+	s, err := complete(cmd, []string{"bash", "example"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(s, "embeddedP2 with space") {
+		t.Errorf("expected completion from the patched command line, got %q", s)
+	}
+}
+
+func TestCompleteBashCompLineExportNotPatched(t *testing.T) {
+	// an `export` invocation (ActionExecute or a bridge) inherits COMP_LINE
+	// of the calling bash completion: its already-lexed arguments must not
+	// be replaced with the words of that command line
+	cmd := &cobra.Command{
+		Use: "embedded",
+		Run: func(cmd *cobra.Command, args []string) {},
+	}
+	Gen(cmd).PositionalCompletion(
+		ActionValues("embeddedPositional1"),
+		ActionValues("embeddedP2 with space"),
+	)
+
+	compline := `example action embeddedP1 "embeddedP2 with `
+	t.Setenv("COMP_LINE", compline)
+	t.Setenv("COMP_POINT", strconv.Itoa(len(compline)))
+
+	invocation := []string{"export", "embedded", "embeddedP1", "embeddedP2 with "}
+	s, err := complete(cmd, invocation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(s, "embeddedP2 with space") {
+		t.Errorf("expected embedded completion, got %q", s)
 	}
 }
 

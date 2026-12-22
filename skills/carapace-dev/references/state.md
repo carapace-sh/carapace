@@ -1,6 +1,6 @@
 # State Directory Reference
 
-Reference for carapace's shell state directory mechanism — the `CARAPACE_STATE_DIR` environment variable, the per-shell snippet fragments that set it up, the Go-side `Value` reader and `Prune` cleanup, and the security model that protects them. Shell-specific snippet embedding is covered by the per-shell deep dives; this document is the cross-cutting view.
+Reference for carapace's shell state directory mechanism — the `CARAPACE_STATE_DIR` environment variable, the per-shell snippet fragments that set it up, the Go-side `Value` reader and `Prune` cleanup, and the security model that protects them. The mechanism is supported on unix and windows (the dialects the shells running there provide: nushell, elvish, xonsh); other platforms degrade to no state. Shell-specific snippet embedding is covered by the per-shell deep dives; this document is the cross-cutting view.
 
 ## Source Files
 
@@ -10,10 +10,14 @@ Reference for carapace's shell state directory mechanism — the `CARAPACE_STATE
 | `pkg/state/item.go` | Standard state item name constants |
 | `pkg/state/selected.go` | `Selected` / `SetupSelected` — `CARAPACE_STATE` selection |
 | `pkg/actions/shell/` | `ActionAliases`, `ActionBuiltins`, `ActionFunctions`, `ActionJobSpecs`, `ActionVariables` (mirrors carapace-bin's layout), carrying `<shell>://<item>/<value>` uids (`bash://builtin/echo`, …) |
-| `pkg/state/base.go` | `Base` / `Uid` — runtime base and uid validation at generation time |
+| `pkg/state/base.go` | `Base` / `Uid` — runtime base and uid validation at generation time (platform-neutral) |
+| `pkg/state/base_unix.go` | `baseCandidates`, `baseValid` (POSIX permission bits), `uidNumber` (real uid) — unix |
+| `pkg/state/base_windows.go` | `baseCandidates`, `baseValid` (DACL check), `uidNumber` (user SID hash) — windows |
+| `pkg/state/base_other.go` | platform hooks returning no base/uid — unsupported platforms |
 | `pkg/state/snippet.go` | Per-dialect setup fragments (`state.Setup(shell, items...)`, `state.Snippet(shell, content)`, per-dialect escaping) |
 | `pkg/state/owned_unix.go` | `ownedByCurrentUser` (unix, real uid check) |
-| `pkg/state/owned_other.go` | `ownedByCurrentUser` (always false — state is unix-only) |
+| `pkg/state/owned_windows.go` | `ownedByCurrentUser` (windows, file owner SID vs process token) |
+| `pkg/state/owned_other.go` | `ownedByCurrentUser` (always false — unsupported platforms) |
 | `internal/shell/zsh/snippet.go` | Inline zsh state setup + `hashdirs` writer |
 
 ## Why State Files Exist
@@ -36,9 +40,9 @@ Standard state items are defined as file name constants in `pkg/state/item.go` (
 <runtime>/carapace/state/<uid>/<pid>
 ```
 
-- `<runtime>`: validated once at snippet-generation time in Go (`state.Base()`): the first of `$XDG_RUNTIME_DIR` and `$TMPDIR` that is an absolute, real (non-symlinked) directory owned by the current user and not writable by group or others. The validated base is baked into the generated snippet; when nothing qualifies, no state block is generated at all. Under XDG this is a root-owned, mode-700 directory per user.
+- `<runtime>`: validated once at snippet-generation time in Go (`state.Base()`): the first platform candidate (`$XDG_RUNTIME_DIR`, `$TMPDIR` on unix; `$LOCALAPPDATA`, `$TEMP`, `$TMP` on windows) that is an absolute, real (non-symlinked) directory owned by the current user and not writable by other users. The validated base is baked into the generated snippet; when nothing qualifies, no state block is generated at all. Under XDG this is a root-owned, mode-700 directory per user; under Windows the per-user profile directories are only writable by the user, SYSTEM, and administrators.
 - `carapace/state`: the shared scope, defined by `state.Scope` (`"carapace/state"`).
-- `<uid>`: per-user scope, resolved once at generation time by `state.Uid()` like the base (`CARAPACE_STATE_UID` overrides it for tests).
+- `<uid>`: per-user scope, resolved once at generation time by `state.Uid()` like the base (`CARAPACE_STATE_UID` overrides it for tests): the real uid on unix, a stable numeric hash of the user SID on windows (the layout and pruning checks match digits only, and `os.Getuid()` returns -1 on windows).
 - `<pid>`: per-shell directory, created (`mkdir -p`) by every shell instance. The shell rewrites its state files on every completion, so directory/file mtime is a liveness signal.
 
 ## Security Model
@@ -49,13 +53,13 @@ The runtime base is validated once at snippet-generation time by the same Go pri
 
 `state.Base()` and `state.Uid()` run once when a snippet is generated, not on every completion:
 
-- **Candidate list** (`basePolicy`) — `$XDG_RUNTIME_DIR` first, `$TMPDIR` as fallback; making XDG mandatory later is a one-entry change.
+- **Candidate list** (`baseCandidates`) — `$XDG_RUNTIME_DIR` first, `$TMPDIR` as fallback on unix; `$LOCALAPPDATA` first, `$TEMP`/`$TMP` as fallback on windows; unsupported platforms provide none, so the feature degrades to no state.
 - **Reality** — the base must be an absolute path to a real (Lstat, so non-symlinked) directory.
-- **Ownership** — the base must be owned by the current user (`ownedByCurrentUser`, the same primitive the reader and pruner use).
-- **No group/other write access** — `perm&0o022 == 0`, which the shell could not check portably; this is what makes planting below the base impossible for other local users.
+- **Ownership** — the base must be owned by the current user (`ownedByCurrentUser`, the same primitive the reader and pruner use): a real uid check on unix, a file-owner-SID-vs-process-token check on windows.
+- **No write access for other users** — `perm&0o022 == 0` on unix, which the shell could not check portably; on windows the DACL is checked for access-allowed entries granting write rights to a SID other than the current user, SYSTEM, or the administrators (deny entries and CREATOR_OWNER entries are ignored). This is what makes planting below the base impossible for other local users.
 - **Shape** — values containing newlines are refused, as they would break every embedded string literal.
 - **`CARAPACE_STATE_BASE` / `CARAPACE_STATE_UID`** — test-only overrides so golden fixtures stay byte-stable across machines; the base override must still be absolute and newline-free (anything else disables state entirely), the uid override must be numeric (anything else is ignored), so a crafted override cannot end up in the generated snippets.
-- **Escaping** — the validated base is escaped via `shlex.Escape` per dialect before being baked into the fragments' string literals; the uid is a numeric string from `os.Getuid()`. Baking the uid keeps it out of the fragments' hot path (no `id -u` fork per completion) and avoids platform-specific uid lookups inside the shell.
+- **Escaping** — the validated base is normalized to forward slashes (`filepath.ToSlash`, a no-op on unix) before being escaped via `shlex.Escape` per dialect and baked into the fragments' string literals, so windows paths carry no backslashes at all (which every dialect would otherwise need escaped, and elvish's double quotes would misread as escape sequences); the uid is a numeric string (the real uid on unix, a hash of the user SID on windows). Baking the uid keeps it out of the fragments' hot path (no `id -u` fork per completion) and avoids platform-specific uid lookups inside the shell.
 
 ### Go side — reads (`Value`)
 
@@ -88,7 +92,7 @@ The shell state actions (`pkg/actions/shell`) additionally need to know which sh
 |---------|------------------------|----------------|-------|
 | bash, bash-ble, oil, zsh | `"<base>/carapace/state/<uid>/$$"` | `mkdir -m 700 -p` success | content skipped, read side rejects the path |
 | fish | `"<base>/carapace/state/<uid>/"$fish_pid` | `mkdir -m 700 -p` success | content skipped, read side rejects the path |
-| nushell | `path join` from the baked base and uid, `$nu.pid`, `chmod 700` | `mkdir` + `chmod` success | content skipped, read side rejects the path |
+| nushell | `path join` from the baked base and uid, `$nu.pid` | `mkdir` success (unix: `^chmod 700` success; windows: the chmod line is omitted, see below) | content skipped, read side rejects the path |
 | elvish | `path:join` from the baked base and uid, `$pid` | `mkdir -p -m 700` success | content skipped, read side rejects the path |
 | xonsh | `os.path.join` from the baked base and uid, `os.getpid()` | `os.makedirs` success | content skipped, read side rejects the path |
 
@@ -101,7 +105,7 @@ Notes:
 - **Failure passes the path unchanged and skips the content.** Content only runs when the directory was created; on failure the consumer still passes the path variable to the child and the read side (`Value`, `Prune`) rejects it, so completion degrades to no state.
 - The zsh snippets (`internal/shell/zsh/snippet.go`) embed the fragment from `state.SetupSelected("zsh")` — every selected item, with the `hash -d` producer among them — instead of maintaining their own copy, so guard changes cannot drift between them.
 - **The fragments never touch the environment.** Consumers pass `CARAPACE_STATE_DIR` explicitly, reading the dialect's path variable (command-line assignment in the POSIX shells, `with-env` in nushell/elvish, the completer's environment map in xonsh). Pipe-based invocations pass it with `env CARAPACE_STATE_DIR="$_carapace_state" xargs carapace …`; relying on a session-wide export pollutes the interactive shell and is not supported.
-- Nushell's `mkdir` has no mode flag, so the fragment `chmod 700`s the state directory after creating it.
+- Nushell's `mkdir` has no mode flag, so the fragment `chmod 700`s the state directory after creating it — on unix only: nushell has no `chmod` builtin (only `umask`/`ulimit` are unix-gated), so on windows `^chmod` would resolve to an external PATH lookup that fails (MSYS/Git-Bash aside) and abort the `try` before the producers run; the fragment therefore omits the line on windows (the Go side knows the target OS at generation time) and the leaf relies on the ACLs inherited from the per-user base there. Elvish's `mkdir -p -m 700` is silently mode-less on windows (Go's `os.MkdirAll` ignores the mode), same reliance; elvish's fragment also carries no `2>/dev/null` — windows elvish cannot open `/dev/null` at all, and the redirection failure would abort the `try` before the producers run (the surrounding `try` already swallows mkdir errors on unix, so nothing was silenced).
 - The nushell fragment resolves `$nu.pid`, which exists since nushell 0.60 (March 2022); older versions error inside the completer on every completion instead of degrading, so the state block effectively requires nushell 0.60 or newer.
 - The elvish fragment requires the consumer to emit `use path`, `use runtime` and `use str` before it at the top level (elvish only allows `use` there, so the fragment cannot emit them) and to embed the fragment itself inside its completion function, like every other dialect, so the capture runs on every completion and the directory keeps its liveness mtime.
 - **Elvish captures state through the tab-dance/elvish fork's `runtime:context`** (`pkg/mods/runtime/runtime.go` there): the fragment snapshots it once per completion into `$carapace-ctx` inside its single `try`, and each producer writes its item from the snapshot. Upstream elvish has no `runtime:context`, so the capture throws and the whole block degrades to no state — the mechanism requires the fork.
@@ -112,7 +116,8 @@ Note that the scope checks verify only the leaf per-pid directory, the two scope
 
 - **Same-user tampering is not guarded.** A same-user process could pre-plant a leaf symlink inside the scope before a completion writes; the fragments do not check for it, since a validated base confines this to the user's own privilege and same-user compromise is outside the threat model. The read side does reject a symlinked leaf (`scopeReal`), so such a plant can capture writes but not reads.
 - **PID reuse.** A recycled PID within the TTL window may collide with a dead shell's directory; the new shell rewrites the files anyway, so the impact is limited to briefly inheriting old content. There is also a small race where a pruning process decides staleness just before a recycling shell recreates the directory; the shell simply recreates it on the next completion.
-- **Intermediate directory modes.** `mkdir -m 700 -p` applies the mode only to the leaf; the `carapace`, `carapace/state`, and `<uid>` intermediates inherit the umask (typically 0755), so other local users can list open shells' PIDs when the base itself is world-listable. State file content stays protected by the 700 leaf.
+- **Intermediate directory modes.** `mkdir -m 700 -p` applies the mode only to the leaf; the `carapace`, `carapace/state`, and `<uid>` intermediates inherit the umask (typically 0755), so other local users can list open shells' PIDs when the base itself is world-listable. State file content stays protected by the 700 leaf. On windows there is no leaf mode: the leaf inherits the ACLs of the base, which for the per-user profile candidates means content is readable but not writable by other users; the DACL check on the base itself (no write for others) is what keeps planting impossible.
+- **Windows DACL check is conservative, not exact.** Access-denied entries and ACE evaluation order are ignored, so a directory whose effective write access is denied by a deny ACE placed after an allow ACE is rejected (failing safe); CREATOR_OWNER entries are ignored as they only apply to child creation, which itself requires a write grant on the directory. An unreadable DACL counts as writable-by-others and rejects the base.
 - **Async pruning is best-effort.** `Prune` runs in a fire-and-forget goroutine (`complete.go`) and a very fast completion process may exit before it finishes; the next completion retries. This keeps the completion latency unaffected.
 - **Fixated base or uid can go stale.** The baked base and uid are regenerated only when the snippet is regenerated; if the runtime location or the uid changes afterwards (e.g. dotfiles synced to a machine with a different uid), `mkdir` fails or the read side refuses and state silently degrades until the snippet is regenerated. Passing only a PID (recomputing the path on the Go side) was considered and rejected: the shell still needs the path to write files, and a `_carapace state` subcommand to centralize writes would double the per-completion process spawns.
 

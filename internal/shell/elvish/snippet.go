@@ -77,7 +77,7 @@ func SnippetSingle(command string, explicitCommand bool) string {
 
 	windowsSnippet := ""
 	if runtime.GOOS == "windows" {
-		windowsSnippet = fmt.Sprintf("\nset edit:completion:arg-completer[%v.exe] = $edit:completion:arg-completer[%v]\n", shlex.Quote(command+".exe", shlex.Elvish), shlex.Quote(command, shlex.Elvish))
+		windowsSnippet = fmt.Sprintf("\nset edit:completion:arg-completer[%v.exe] = $edit:completion:arg-completer[%v]\n", shlex.Quote(command, shlex.Elvish), shlex.Quote(command, shlex.Elvish))
 	}
 
 	return fmt.Sprintf(`%[4]vset edit:completion:arg-completer[%[1]v] = {|@arg|

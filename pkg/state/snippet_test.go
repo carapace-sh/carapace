@@ -150,7 +150,7 @@ func TestBase(t *testing.T) {
 	})
 
 	t.Run("world-writable-tmp", func(t *testing.T) {
-		if tmp, err := os.Stat("/tmp"); err != nil || ownedByCurrentUser(tmp) {
+		if _, err := os.Stat("/tmp"); err != nil || ownedByCurrentUser("/tmp") {
 			t.Skip("/tmp not usable as world-writable fallback")
 		}
 		t.Setenv(env.CARAPACE_STATE_BASE, "")

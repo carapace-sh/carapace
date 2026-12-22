@@ -2,10 +2,10 @@ use path
 use runtime
 use str
 set edit:completion:arg-completer[example] = {|@arg|
-    var carapace-state = (path:join "/run/user/1000" carapace state 1000 (to-string (num $pid)))
+    var carapace-state = (path:join '/run/user/1000' carapace state 1000 (to-string (num $pid)))
     try {
       var carapace-ctx = (runtime:context)
-      mkdir -p -m 700 $carapace-state 2>/dev/null
+      mkdir -p -m 700 $carapace-state
       print (str:join "\n" $carapace-ctx[aliases]) > (path:join $carapace-state aliases)
       print (str:join "\n" $carapace-ctx[builtins]) > (path:join $carapace-state builtins)
       print (str:join "\n" $carapace-ctx[functions]) > (path:join $carapace-state functions)

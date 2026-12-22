@@ -1,9 +1,8 @@
-//go:build !unix
+//go:build !unix && !windows
 
 package state
 
-import "os"
-
-// ownedByCurrentUser reports whether the file belongs to the current user.
-// As state directories only exist on unix, other platforms are skipped.
-func ownedByCurrentUser(os.FileInfo) bool { return false }
+// ownedByCurrentUser reports whether the file belongs to the current
+// user. As the state feature is only supported on unix and windows,
+// other platforms are skipped.
+func ownedByCurrentUser(string) bool { return false }

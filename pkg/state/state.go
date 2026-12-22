@@ -99,7 +99,7 @@ func scopeReal(dir string) bool {
 	}
 	uidDir := filepath.Dir(clean)
 	info, err = os.Lstat(uidDir)
-	if err != nil || !info.IsDir() || !ownedByCurrentUser(info) {
+	if err != nil || !info.IsDir() || !ownedByCurrentUser(uidDir) {
 		return false
 	}
 	for _, path := range []string{filepath.Dir(uidDir), filepath.Dir(filepath.Dir(uidDir))} {
@@ -123,11 +123,10 @@ func pruneStateDirs(dir string, entries []os.DirEntry) {
 		if !isNumeric(entry.Name()) || !entry.IsDir() || entry.Name() == base {
 			continue
 		}
-		info, err := entry.Info()
-		if err != nil || !ownedByCurrentUser(info) {
+		path := filepath.Join(parent, entry.Name())
+		if !ownedByCurrentUser(path) {
 			continue
 		}
-		path := filepath.Join(parent, entry.Name())
 		if stale, err := stateDirStale(path); err == nil && stale && matchesStateFiles(path) {
 			_ = os.RemoveAll(path)
 		}

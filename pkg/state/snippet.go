@@ -2,6 +2,8 @@ package state
 
 import (
 	"fmt"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -67,23 +69,28 @@ func Setup(shell string, items ...string) (string, error) {
 // must not remove anything themselves.
 func Snippet(shell, content string) (string, error) {
 	base := Base()
-	if base == "" {
+	uid := Uid()
+	if base == "" || uid == "" {
 		return "", nil
 	}
 	if strings.TrimSpace(content) == "" {
 		return "", fmt.Errorf("empty content")
 	}
+	// Normalizing to forward slashes keeps windows paths free of
+	// backslashes, which every dialect would otherwise need escaped
+	// (or refuses outright, like elvish in double quotes).
+	base = filepath.ToSlash(base)
 	switch shell {
 	case "bash", "bash-ble", "oil", "zsh":
-		return splice(posixPrefix(shlex.Escape(base, shlex.Bash), Uid()), content, posixSuffix, "  "), nil
+		return splice(posixPrefix(shlex.Escape(base, shlex.Bash), uid), content, posixSuffix, "  "), nil
 	case "fish":
-		return splice(fishPrefix(shlex.Escape(base, shlex.Fish), Uid()), content, fishSuffix, "  "), nil
+		return splice(fishPrefix(shlex.Escape(base, shlex.Fish), uid), content, fishSuffix, "  "), nil
 	case "nushell":
-		return splice(nushellPrefix(shlex.Escape(base, shlex.Nushell), Uid()), content, nushellSuffix, "  "), nil
+		return splice(nushellPrefix(shlex.Escape(base, shlex.Nushell), uid), content, nushellSuffix, "  "), nil
 	case "elvish":
-		return splice(elvishPrefix(shlex.Escape(base, shlex.Elvish), Uid()), content, elvishSuffix, "  "), nil
+		return splice(elvishPrefix(shlex.Escape(base, shlex.Elvish), uid), content, elvishSuffix, "  "), nil
 	case "xonsh":
-		return splice(xonshPrefix(shlex.Escape(base, shlex.Xonsh), Uid()), content, xonshSuffix, "    "), nil
+		return splice(xonshPrefix(shlex.Escape(base, shlex.Xonsh), uid), content, xonshSuffix, "    "), nil
 	default:
 		return "", fmt.Errorf("unsupported shell: %v", shell)
 	}
@@ -128,17 +135,26 @@ func nushellPrefix(base, uid string) string {
 	return fmt.Sprintf(`let carapace_state = ("%v" | path join carapace state %v ($nu.pid | into string))
 try {
   mkdir $carapace_state
-  ^chmod 700 $carapace_state
-`, base, uid)
+%v`, base, uid, nushellMode())
+}
+
+// nushellMode guards the state directory mode with an external chmod,
+// which does not exist on windows: there the leaf relies on the ACLs
+// inherited from the per-user base.
+func nushellMode() string {
+	if runtime.GOOS == "windows" {
+		return ""
+	}
+	return "  ^chmod 700 $carapace_state\n"
 }
 
 var nushellSuffix = `} catch { }`
 
 func elvishPrefix(base, uid string) string {
-	return fmt.Sprintf(`var carapace-state = (path:join "%v" carapace state %v (to-string (num $pid)))
+	return fmt.Sprintf(`var carapace-state = (path:join '%v' carapace state %v (to-string (num $pid)))
 try {
   var carapace-ctx = (runtime:context)
-  mkdir -p -m 700 $carapace-state 2>/dev/null
+  mkdir -p -m 700 $carapace-state
 `, base, uid)
 }
 

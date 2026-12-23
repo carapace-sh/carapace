@@ -317,6 +317,31 @@ func TestActionFilesHidden(t *testing.T) {
 	}
 }
 
+func TestActionFilesBackslash(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("backslash is only a path separator on windows")
+	}
+
+	for _, tc := range []struct {
+		action  Action
+		dir     string
+		value   string
+		want    string
+		display string
+	}{
+		{ActionFiles(), "internal/shell/elvish", `..\elvish\act`, `..\elvish\action.go`, "action.go"},
+		{ActionFiles(), "internal/shell", `.\elvish\act`, `.\elvish\action.go`, "action.go"},
+		{ActionFiles(), "internal", `shell/elvish\act`, `shell/elvish\action.go`, "action.go"},
+		{ActionFiles(), "", wd("") + `\internal\shell\elvish\act`, wd("") + `\internal\shell\elvish\action.go`, "action.go"},
+		{ActionDirectories(), "internal", `shell\elv`, `shell\elvish/`, "elvish/"},
+	} {
+		values := tc.action.Invoke(Context{Dir: wd(tc.dir), Value: tc.value}).action.rawValues
+		if len(values) != 1 || values[0].Value != tc.want || values[0].Display != tc.display {
+			t.Errorf("%q in %q: got %+v, want %q", tc.value, tc.dir, values, tc.want)
+		}
+	}
+}
+
 func TestActionFilesChdir(t *testing.T) {
 	oldWd, _ := os.Getwd()
 

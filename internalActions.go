@@ -87,6 +87,27 @@ func actionPath(fileSuffixes []string, dirOnly bool) Action {
 	})
 }
 
+// keepSeparator completes paths containing backslashes (only for GOOS=windows).
+// The entered part is kept as is and continued with slashes (`..\` -> `..\dir/`).
+func keepSeparator(a Action) Action {
+	return ActionCallback(func(c Context) Action {
+		entered := c.Value[:strings.LastIndexAny(c.Value, `/\`)+1]
+		slashed := filepath.ToSlash(entered)
+		if entered == slashed {
+			return a
+		}
+
+		c.Value = filepath.ToSlash(c.Value)
+		invoked := a.Invoke(c)
+		for index, val := range invoked.action.rawValues {
+			if name, ok := strings.CutPrefix(val.Value, slashed); ok {
+				invoked.action.rawValues[index].Value = entered + name
+			}
+		}
+		return invoked.ToA()
+	})
+}
+
 // actionUsers completes usernames in the form `~user/` (homedir expansion).
 func actionUsers() Action {
 	return ActionCallback(func(c Context) Action {

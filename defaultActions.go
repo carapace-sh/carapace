@@ -140,7 +140,7 @@ func ActionDirectories() Action {
 		if err != nil {
 			return ActionMessage(err.Error())
 		}
-		return actionPath([]string{""}, true).
+		return keepSeparator(actionPath([]string{""}, true).
 			MultiParts("/").
 			Removable('/').
 			StyleF(style.ForPath).
@@ -151,7 +151,7 @@ func ActionDirectories() Action {
 				}
 				return url.Parse("file://" + uid.PathEscape(abs))
 			}).
-			Query("file", "directories", "", "C_DIR", cDir)
+			Query("file", "directories", "", "C_DIR", cDir))
 	}).Tag("directories")
 }
 
@@ -162,7 +162,7 @@ func ActionFiles(suffix ...string) Action {
 		if err != nil {
 			return ActionMessage(err.Error())
 		}
-		return actionPath(suffix, false).
+		return keepSeparator(actionPath(suffix, false).
 			MultiParts("/").
 			Removable('/').
 			StyleF(style.ForPath).
@@ -175,7 +175,7 @@ func ActionFiles(suffix ...string) Action {
 			}).
 			Query("file", "files", "",
 				"C_DIR", cDir,
-				"suffix", strings.Join(suffix, ","))
+				"suffix", strings.Join(suffix, ",")))
 	}).Tag("files")
 }
 

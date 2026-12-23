@@ -79,7 +79,7 @@ func ActionRawValues(currentWord string, meta common.Meta, values common.RawValu
 		case `'`:
 			val.Value = fmt.Sprintf("'%v'", escapeSingleQuote(val.Value))
 		default:
-			if strings.ContainsAny(val.Value, ` {}()[]*$?\"|<>&(),;#`+"`") {
+			if strings.ContainsAny(val.Value, ` {}()[]*$?"|<>&(),;#`+"`") {
 				val.Value = fmt.Sprintf("'%v'", val.Value)
 			}
 		}

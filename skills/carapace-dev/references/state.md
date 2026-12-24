@@ -128,7 +128,7 @@ Note that the scope checks verify only the leaf per-pid directory, the two scope
 ## Prune Behavior
 
 - Triggered at the start of every completion (`complete.go`), asynchronous relative to the completion itself.
-- Only acts above the 16-sibling threshold within the same uid scope.
+- Only acts above the 16-sibling threshold within the same uid scope; each candidate's full layout (including the `carapace` and `state` scope names), the match with the invoking user's scope and its ownership are re-verified immediately before the removal.
 - A dead shell's directory is removed once its newest state file is older than 15 minutes (`stateTTL`).
 - A shell that loses its directory recreates it on the next completion; tmpfs is reclaimed at logout regardless.
 

@@ -208,6 +208,7 @@ func TestStateValueSizeCapBoundary(t *testing.T) {
 // returns the uid directory holding the per-pid state directories.
 func stateRoot(t *testing.T) string {
 	t.Helper()
+	t.Setenv(env.CARAPACE_STATE_UID, "12345")
 	uid := filepath.Join(t.TempDir(), "carapace", "state", "12345")
 	if err := os.MkdirAll(uid, 0o700); err != nil {
 		t.Fatal(err)

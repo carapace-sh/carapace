@@ -111,6 +111,14 @@ func scopeReal(dir string) bool {
 	return true
 }
 
+// uidScope reports whether the uid component of the path is the
+// invoking user's per-user scope (Uid honors CARAPACE_STATE_UID for
+// tests), so pruning never acts on a foreign scope.
+func uidScope(path string) bool {
+	uid := Uid()
+	return uid != "" && filepath.Base(filepath.Dir(filepath.Clean(path))) == uid
+}
+
 // pruneStateDirs removes per-pid state directories whose newest state file is
 // older than the TTL. Only numeric directories owned by the current user and
 // containing only state files are considered, so unexpected content in the
@@ -124,7 +132,10 @@ func pruneStateDirs(dir string, entries []os.DirEntry) {
 			continue
 		}
 		path := filepath.Join(parent, entry.Name())
-		if !ownedByCurrentUser(path) {
+		// verified immediately before the removal: the full scope
+		// layout including the carapace and state components, the
+		// invoking user's scope and the ownership of the candidate
+		if !matchesLayout(path) || !uidScope(path) || !ownedByCurrentUser(path) {
 			continue
 		}
 		if stale, err := stateDirStale(path); err == nil && stale && matchesStateFiles(path) {

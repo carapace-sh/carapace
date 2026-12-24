@@ -86,6 +86,7 @@ func pruneRoot(b *testing.B, count int, stale bool) (string, string) {
 // BenchmarkPruneScan measures the sibling scan with staleness checks
 // on directories that must not be removed.
 func BenchmarkPruneScan(b *testing.B) {
+	b.Setenv(env.CARAPACE_STATE_UID, "12345")
 	for _, count := range []int{20, 100, 1000} {
 		b.Run(strconv.Itoa(count), func(b *testing.B) {
 			root, own := pruneRoot(b, count, false)
@@ -105,6 +106,7 @@ func BenchmarkPruneScan(b *testing.B) {
 // per-pid directories. The pass destroys its fixture, so every
 // iteration rebuilds it and only the removal is timed.
 func BenchmarkPruneRemove(b *testing.B) {
+	b.Setenv(env.CARAPACE_STATE_UID, "12345")
 	for _, count := range []int{20, 100} {
 		b.Run(strconv.Itoa(count), func(b *testing.B) {
 			var elapsed time.Duration

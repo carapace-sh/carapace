@@ -51,7 +51,7 @@ func TestState(t *testing.T) {
 			Expect(carapace.ActionStyledValuesDescribed("_private_func", "", style.Dim).Uid("bash", "function").Tag("shell functions").Usage("ActionFunctions(false)"))
 
 		s.Run("state", "--jobs", "").
-			Expect(carapace.ActionValues("%1", "%2").Uid("bash", "job").Tag("job specs").Usage("ActionJobSpecs()"))
+			Expect(carapace.ActionValues("%1", "%2").Uid("bash", "job").Tag("shell jobs").Usage("ActionJobSpecs()"))
 
 		s.Run("state", "--variables", "").
 			Expect(carapace.ActionValues("PATH", "HOME").Uid("bash", "variable").Tag("shell variables").Usage("ActionVariables()"))
@@ -72,6 +72,6 @@ func TestStateWithoutShell(t *testing.T) {
 			Expect(carapace.ActionValues("echo", "cd", ".", ":", "[").Tag("shell builtins").Usage("ActionBuiltins()"))
 
 		s.Run("state", "--jobs", "").
-			Expect(carapace.ActionValues("%1", "%2").Tag("job specs").Usage("ActionJobSpecs()"))
+			Expect(carapace.ActionValues("%1", "%2").Tag("shell jobs").Usage("ActionJobSpecs()"))
 	})
 }

@@ -112,6 +112,10 @@ func splice(prefix, content, suffix, indent string) string {
 	return b.String()
 }
 
+// scopeComponents holds the parts of Scope, so dialects embed the
+// scope without duplicating the literal.
+var scopeComponents = strings.Split(Scope, "/")
+
 func posixPrefix(base, uid string) string {
 	return fmt.Sprintf(`local _carapace_state="%v/%v/%v/$$"
 if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; then`, base, Scope, uid)
@@ -127,10 +131,10 @@ if mkdir -m 700 -p "$_carapace_state" 2>/dev/null`, base, Scope, uid)
 var fishSuffix = `end`
 
 func nushellPrefix(base, uid string) string {
-	return fmt.Sprintf(`let carapace_state = ("%v" | path join carapace state %v ($nu.pid | into string))
+	return fmt.Sprintf(`let carapace_state = ("%v" | path join %v %v %v ($nu.pid | into string))
 try {
   mkdir $carapace_state
-%v`, base, uid, nushellMode())
+%v`, base, scopeComponents[0], scopeComponents[1], uid, nushellMode())
 }
 
 // nushellMode guards the state directory mode with an external chmod,
@@ -146,21 +150,21 @@ func nushellMode() string {
 var nushellSuffix = `} catch { }`
 
 func elvishPrefix(base, uid string) string {
-	return fmt.Sprintf(`var carapace-state = (path:join '%v' carapace state %v (to-string (num $pid)))
+	return fmt.Sprintf(`var carapace-state = (path:join '%v' %v %v %v (to-string (num $pid)))
 try {
   var carapace-ctx = (runtime:context)
   mkdir -p -m 700 $carapace-state
-`, base, uid)
+`, base, scopeComponents[0], scopeComponents[1], uid)
 }
 
 var elvishSuffix = `} catch { }`
 
 func xonshPrefix(base, uid string) string {
 	return fmt.Sprintf(`import os
-carapace_state = os.path.join('%v', 'carapace', 'state', '%v', str(os.getpid()))
+carapace_state = os.path.join('%v', '%v', '%v', '%v', str(os.getpid()))
 try:
     os.makedirs(carapace_state, mode=0o700, exist_ok=True)
-`, base, uid)
+`, base, scopeComponents[0], scopeComponents[1], uid)
 }
 
 var xonshSuffix = `except Exception:

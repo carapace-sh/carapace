@@ -127,7 +127,8 @@ func allowedAces(dacl *windows.ACL) []ace {
 }
 
 // uidNumber resolves the per-user scope: a stable numeric hash of the
-// user SID, so that users cannot collide with each other (the base
+// user SID, so that users are unlikely to collide with each other (the
+// base
 // itself is per-user, so this is a second fence rather than the
 // primary one). A per-user scope is required to be numeric, as the
 // layout and pruning checks match digits only.

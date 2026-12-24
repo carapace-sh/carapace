@@ -120,7 +120,7 @@ cobra command invoked with _carapace subcommand
   util/                     HasVolumePrefix, etc.
   x/                        Cross-package hooks (ClearStorage, Complete)
   xdg/                      XDG directory resolution
-  state/                    Shell state directory (CARAPACE_STATE_DIR: Base, Setup, Selected, Value, Prune)
+  state/                    Shell state directory (CARAPACE_STATE_DIR: Base, Uid, Snippet, Setup, SetupSelected, Selected, Value, Prune)
   traverse/                 Context type for external traverse callbacks
 
 /example/                    Integration test app (posix mode)

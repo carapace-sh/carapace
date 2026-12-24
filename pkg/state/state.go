@@ -206,8 +206,8 @@ func Value(name string) string {
 		return ""
 	}
 	// state files are plain leaves of the per-pid directory: refuse
-	// anything with a separator or a parent reference, not just paths
-	// that would escape the root.
+	// anything with a separator; parent references are rejected by
+	// os.OpenRoot.
 	if name == "" || strings.ContainsAny(name, "/\\") {
 		return ""
 	}

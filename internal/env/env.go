@@ -133,7 +133,8 @@ func LookupCompline() (string, bool) {
 	return os.LookupEnv(CARAPACE_COMPLINE)
 }
 
-// Shell overrides the assumed calling shell for compline patching.
+// Shell returns the calling shell for its consumers (compline
+// patching, shell state actions).
 func Shell() string {
 	return os.Getenv(CARAPACE_SHELL)
 }

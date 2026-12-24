@@ -44,6 +44,9 @@ func ActionBuiltins() carapace.Action {
 //
 //	my_func
 //	_my_private_func
+//
+// The hidden parameter includes underscore-prefixed functions, which
+// are otherwise shown only when the current value starts with one.
 func ActionFunctions(hidden bool) carapace.Action {
 	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
 		vals := readShellKey(state.Functions)
@@ -72,7 +75,7 @@ func ActionJobSpecs() carapace.Action {
 			})
 		}
 		return action
-	}).Tag("job specs")
+	}).Tag("shell jobs")
 }
 
 // ActionAliases completes shell aliases

@@ -30,7 +30,10 @@ func Selected(shell string) ([]string, error) {
 		return nil, nil
 	}
 
-	producers := shellProducers[shell]
+	producers, ok := shellProducers[shell]
+	if !ok {
+		return nil, fmt.Errorf("shell %v does not provide state items", shell)
+	}
 	items := make([]string, 0, len(catalog))
 	if strings.TrimSpace(value) == "all" {
 		var excluded []string

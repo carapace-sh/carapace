@@ -59,9 +59,9 @@ All defined in `internal/env/env.go`:
 | `CARAPACE_STATE` | `CARAPACE_STATE` | State items to capture in the generated snippets (`all` or comma-separated) |
 | `CARAPACE_STATE_BASE` | `CARAPACE_STATE_BASE` | Overrides the state directory runtime base for tests |
 | `CARAPACE_STATE_UID` | `CARAPACE_STATE_UID` | Overrides the state directory uid for tests |
+| `CARAPACE_STATE_DIR` | `CARAPACE_STATE_DIR` | Directory provided by the calling shell for passing state files |
 | `CARAPACE_TOOLTIP` | `CARAPACE_TOOLTIP` | Enable tooltip style |
 | `CARAPACE_UNFILTERED` | `CARAPACE_UNFILTERED` | Skip prefix filtering |
-| `CARAPACE_STATE_DIR` | `CARAPACE_STATE_DIR` | Directory provided by the calling shell for passing state files |
 | `CLICOLOR` | `CLICOLOR` | Disable color (standard CLI convention) |
 | `NO_COLOR` | `NO_COLOR` | Disable color (standard NO_COLOR convention) |
 

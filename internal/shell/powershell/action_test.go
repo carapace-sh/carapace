@@ -15,10 +15,10 @@ func TestActionRawValuesQuoting(t *testing.T) {
 		expected string
 	}{
 		{"plain", "example ", "value", "value "},
-		{"space", "example ", "with space", `'with space' `},
-		{"apostrophe", "example ", "don't.txt", `'don''t.txt' `},
-		{"statement injection", "example ", "zz';ni('PWNED');'", `'zz'';ni(''PWNED'');''' `},
-		{"typographic single quote", "example ", "a’b;c", `'a’’b;c' `},
+		{"space", "example ", "with space", `"with space" `},
+		{"apostrophe", "example ", "don't.txt", `"don't.txt" `},
+		{"statement injection", "example ", "zz';ni('PWNED');'", `"zz';ni('PWNED');'" `},
+		{"typographic single quote", "example ", "a’b;c", `"a’b;c" `},
 		{"open single quote", "example 'with", "with space", `'with space' `},
 		{"open single quote apostrophe", "example 'with", "it's", `'it''s' `},
 		{"open single quote typographic", "example 'qq", "qq’;ni('CURLY');#", `'qq’’;ni(''CURLY'');#' `},
@@ -26,8 +26,8 @@ func TestActionRawValuesQuoting(t *testing.T) {
 		{"open double quote apostrophe", `example "with`, "it's", `"it's" `},
 		{"open double quote quote", `example "with`, `a"b`, "\"a`\"b\" "},
 		{"open double quote typographic", `example "qq`, "qq“;ni('CURLY2');#", "\"qq`“;ni('CURLY2');#\" "},
-		{"dollar", "example ", "$foo", `'$foo' `},
-		{"backtick", "example ", "a`b", "'a`b' "},
+		{"dollar", "example ", "$foo", "\"`$foo\" "},
+		{"backtick", "example ", "a`b", "\"a``b\" "},
 		{"fallback wrap glob", "example ", "*", `'*' `},
 		{"fallback wrap question", "example ", "?", "'?' "},
 		{"fallback wrap bracket", "example ", "[", `'[' `},
@@ -73,9 +73,9 @@ func TestActionRawValuesQuotingWithoutCompline(t *testing.T) {
 		expected string
 	}{
 		{"plain", "example ", "value", "value "},
-		{"space", "example ", "with space", `'with space' `},
-		{"apostrophe", "example ", "don't.txt", `'don''t.txt' `},
-		{"statement injection", "example ", "zz';ni('PWNED');'", `'zz'';ni(''PWNED'');''' `},
+		{"space", "example ", "with space", `"with space" `},
+		{"apostrophe", "example ", "don't.txt", `"don't.txt" `},
+		{"statement injection", "example ", "zz';ni('PWNED');'", `"zz';ni('PWNED');'" `},
 		{"glob fallback", "example ", "a*b", `'a*b' `},
 	}
 

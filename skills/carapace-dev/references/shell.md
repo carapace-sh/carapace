@@ -149,8 +149,8 @@ All patch functions are no-ops when the command line variable is unset, so snipp
 | Fish | None (tab-separated, no quoting in output) | None |
 | Elvish | None (JSON output, elvish handles quoting on insertion) | None |
 | Nushell | Double-quote metacharacters; tilde kept outside quotes | Low |
-| Xonsh | Python single-quoted `'value'` or raw strings `r'value'` | Low |
-| PowerShell | Single-quote wrapping for special chars | Low |
+| Xonsh | carapace-shlex `Quote()` (Python escapes, `\` → `\\`, `'` → `\'`) + conservative extra wrap | Low |
+| PowerShell | carapace-shlex `Quote()` (typographic-quote aware) + conservative extra wrap | Low |
 | Oil | None (raw values) | None |
 | Tcsh | Backslash-escape via `quoter` replacer | Medium |
 

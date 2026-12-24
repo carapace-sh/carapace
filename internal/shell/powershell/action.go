@@ -8,6 +8,7 @@ import (
 	shlex "github.com/carapace-sh/carapace-shlex/v2"
 	"github.com/carapace-sh/carapace/internal/common"
 	"github.com/carapace-sh/carapace/internal/env"
+	"github.com/carapace-sh/carapace/internal/shell/compline"
 	"github.com/carapace-sh/carapace/pkg/style"
 	"github.com/carapace-sh/carapace/third_party/github.com/elves/elvish/pkg/ui"
 )
@@ -46,23 +47,10 @@ func ActionRawValues(currentWord string, meta common.Meta, values common.RawValu
 	nocolor := env.ColorDisabled()
 	tooltipEnabled := env.Tooltip()
 
-	// quoting state of the current word: values are wrapped accordingly so
-	// that powershell replaces the (partially) quoted token with a properly
-	// quoted one (e.g. `"embeddedP2 with ` -> `"embeddedP2 with space"`)
-	var openQuote string
-	if compline := env.Compline(); compline != "" {
-		ctx := shlex.Complete(compline, shlex.Powershell)
-		switch ctx.QuotingState {
-		case shlex.QUOTING_STATE:
-			openQuote = `'`
-		case shlex.QUOTING_ESCAPING_STATE:
-			openQuote = `"`
-		default:
-			if raw := ctx.RawCurrentWord; len(raw) > 1 && (raw[0] == '"' || raw[0] == '\'') && raw[len(raw)-1] != raw[0] {
-				openQuote = string(raw[0]) // partially quoted like `"embeddedP2 w"i`
-			}
-		}
-	}
+	// the value replaces the (partially) quoted token as a whole, so it is
+	// quoted via carapace-shlex into a properly quoted one
+	// (e.g. `"embeddedP2 with ` -> `"embeddedP2 with space"`)
+	ctx := compline.Complete(shlex.Powershell)
 
 	vals := make([]completionResult, 0, len(values))
 	for _, val := range values {
@@ -73,16 +61,10 @@ func ActionRawValues(currentWord string, meta common.Meta, values common.RawValu
 		val.Value = sanitizer.Replace(val.Value)
 		nospace := meta.Nospace.Matches(val.Value)
 
-		switch openQuote {
-		case `"`:
-			val.Value = fmt.Sprintf("\"%v\"", escapeDoubleQuote(val.Value))
-		case `'`:
-			val.Value = fmt.Sprintf("'%v'", escapeSingleQuote(val.Value))
-		default:
-			if strings.ContainsAny(val.Value, ` {}()[]*$?\"|<>&(),;#`+"`") {
-				val.Value = fmt.Sprintf("'%v'", val.Value)
-			}
-		}
+		// shlex keeps these inert in argument position, but carapace quotes
+		// them as well: a comma at the word boundary would otherwise corrupt
+		// the argument
+		val.Value = compline.Quote(ctx, shlex.Powershell, `[]*?,#`, val.Value)
 
 		if !nospace {
 			val.Value = val.Value + " "
@@ -141,20 +123,4 @@ func sgr(s string) string {
 		return result
 	}
 	return "39;49"
-}
-
-// escapeSingleQuote escapes a value for insertion within a powershell
-// single-quoted string (doubled single quotes).
-func escapeSingleQuote(s string) string {
-	return strings.ReplaceAll(s, `'`, `''`)
-}
-
-// escapeDoubleQuote escapes a value for insertion within a powershell
-// double-quoted string (backtick escaping).
-func escapeDoubleQuote(s string) string {
-	return strings.NewReplacer(
-		"`", "``",
-		`"`, "`\"",
-		"$", "`$",
-	).Replace(s)
 }

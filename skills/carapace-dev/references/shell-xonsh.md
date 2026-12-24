@@ -109,7 +109,7 @@ class RichCompletion(str):
 
 When `True` (the default), xonsh appends the closing quote to the completion value when the cursor is positioned right after a closing quote. For example, with `ls "/usr/"⇥`, if the closing quote is `"`, the completion value gets `"` appended.
 
-Carapace sets `append_closing_quote=False` on all its `RichCompletion` objects because it handles quoting in its own `ActionRawValues()` formatter — it wraps values containing special characters in single quotes or raw strings. Letting xonsh also add closing quotes would double-quote the completion.
+Carapace sets `append_closing_quote=False` on all its `RichCompletion` objects because it handles quoting in its own `ActionRawValues()` formatter — it quotes values via carapace-shlex into complete string literals. Letting xonsh also add closing quotes would double-quote the completion.
 
 #### `append_space`
 
@@ -286,7 +286,6 @@ Registers at the **start** of the completer chain, giving carapace highest prior
 var sanitizer = strings.NewReplacer(
     "\n", ``,
     "\t", ``,
-    `'`, `\'`,
 )
 
 type richCompletion struct {
@@ -297,19 +296,17 @@ type richCompletion struct {
 }
 
 func ActionRawValues(currentWord string, meta common.Meta, values common.RawValues) string {
+    // the value replaces the (partially) quoted token as a whole, so it is
+    // quoted via carapace-shlex into a properly quoted one
+    ctx := compline.Complete(shlex.Xonsh)
+
     vals := make([]richCompletion, len(values))
     for index, val := range values {
         val.Value = sanitizer.Replace(val.Value)
 
         appendSpace := !meta.Nospace.Matches(val.Value)
 
-        if strings.ContainsAny(val.Value, ` ()[]{}*$?\"|<>&;#`+"`") {
-            if strings.Contains(val.Value, `\`) {
-                val.Value = fmt.Sprintf("r'%v'", val.Value) // backslash needs raw string
-            } else {
-                val.Value = fmt.Sprintf("'%v'", val.Value) // regular single-quoted string
-            }
-        }
+        val.Value = quoteValue(ctx, val.Value)
 
         if appendSpace {
             val.Value = val.Value + " "
@@ -325,7 +322,27 @@ func ActionRawValues(currentWord string, meta common.Meta, values common.RawValu
     m, _ := json.Marshal(vals)
     return string(m)
 }
+
+// quoteValue quotes a completion value for insertion, replacing the current
+// word as a whole.
+func quoteValue(ctx *shlex.CompletionContext, value string) string {
+    if ctx != nil {
+        switch ctx.QuotingState {
+        case shlex.QUOTING_TRIPLE_STATE, shlex.QUOTING_TRIPLE_ESCAPING_STATE:
+            // the triple-quoted insertion does not escape backslashes
+            // first, so the value does not round-trip — replace the token
+            // with a plain escaped string literal instead
+            return "'" + shlex.Escape(value, shlex.Xonsh) + "'"
+        }
+    }
+    // the fallback wrap covers characters shlex keeps inert in bareword
+    // position but xonsh would still interpret: statement separators,
+    // redirections, subprocess delimiters, globs, ...
+    return compline.Quote(ctx, shlex.Xonsh, ` ()[]{}*$?\"|<>&;#`+"`", value)
+}
 ```
+
+The quoting mirrors the PowerShell formatter: both delegate to the shared `compline.Quote` helper (`internal/shell/compline/quote.go`), which quotes the value via carapace-shlex in the quoting state of the compline passed through `CARAPACE_COMPLINE` (re-lexed by `compline.Complete`) and keeps a conservative extra wrap for values shlex leaves bare. The token is replaced as a whole, so open or partially typed quotes (including raw-string prefixes like `r'`) are dropped in favor of a complete non-raw string literal — raw strings must not be used since a backslash would no longer escape the inserted quote (`r'...\\''` breaks out).
 
 ### Step 1: Sanitize
 
@@ -333,26 +350,17 @@ The sanitizer strips characters that would break the JSON output or xonsh's comp
 
 - `\n` → empty — newlines would break the JSON structure
 - `\t` → empty — tabs would corrupt display formatting
-- `'` → `\'` — escapes single quotes for Python string literals (since values containing special chars are wrapped in single quotes)
 
 ### Step 2: Quote Special Characters
 
-Values containing xonsh/shell metacharacters are wrapped in Python string literals to prevent xonsh from interpreting them. The check `strings.ContainsAny(val.Value, ` ()[]{}*$?\"|<>&;#`+"`")` covers:
+Values containing xonsh/shell metacharacters are quoted via carapace-shlex (≥ v2.2.2): the shlex quote word rules wrap everything that isn't a bareword (quotes, backslash, space, tab, statement separators, operators, globs, ...) with Python string escapes (`\` → `\\`, `'` → `\'` — backslash first, since it would otherwise escape the inserted backslash-quote sequence). As a safety net, carapace additionally wraps the characters below — the wrap only fires if shlex leaves a value bare:
 
 | Character(s) | Why they're special |
 |-------------|---------------------|
-| Space ` ` | Word separator — would split the completion into multiple tokens |
 | `()[]{}` | Shell syntax — parentheses for subprocess, brackets for lists/dicts |
 | `*$?` | Glob/wildcard — `*` is glob, `$` is variable expansion, `?` is single-char glob |
-| `\` | Escape character in Python strings — triggers raw string mode |
 | `"` | Double quote — string delimiter |
 | `|<>&;#` | Pipe, redirect, logical operators, background, comment |
-
-Two quoting modes:
-
-1. **`'value'`** — Single-quoted string: Used when the value contains special characters but **no backslashes**. The sanitizer has already escaped any single quotes to `\'`. Example: `'my file.txt'`
-
-2. **`r'value'`** — Raw string: Used when the value contains **backslashes** (e.g., Windows paths like `C:\Users`). The `r` prefix prevents Python from interpreting `\U`, `\n`, etc. as escape sequences. Example: `r'C:\Users\file'`
 
 ### Step 3: Append Space (Nospace Handling)
 
@@ -371,7 +379,7 @@ This is xonsh's mechanism for "nospace" — whether a trailing space should be i
 The trailing space is added directly to the `Value` field of the JSON output, not via `RichCompletion.append_space`. This is because:
 
 1. Carapace's nospace can be per-candidate (e.g., `ActionValues("a", "b=").NoSuffix()` matches `=`)
-2. The space is applied **before** quoting — so `file.txt` becomes `'file.txt '` not `file.txt` with a separate space
+2. The space is applied **after** quoting — so `file.txt` becomes `'file.txt' `, keeping the quoted literal intact
 3. The snippet sets `append_closing_quote=False`, so xonsh won't add closing quotes after the space
 
 **Important**: This means the `Value` field in the JSON already contains the trailing space (if any). The snippet's `RichCompletion` does NOT set `append_space=True` — the space is baked into the value itself.
@@ -464,9 +472,7 @@ XTerm256 colors (`color0` through `color255`) are mapped to their hex equivalent
 
 **Problem**: Xonsh interprets shell metacharacters (` `, `(`, `)`, `[`, `]`, `{`, `}`, `*`, `$`, `?`, `\`, `"`, `|`, `<`, `>`, `&`, `;`, `` ` ``) in completion values. A value like `my file.txt` would be split into two arguments, or `$(var)` would trigger variable expansion.
 
-**Solution**: Values containing any of these characters are wrapped in Python string literals:
-- **No backslashes**: `'value'` — single-quoted Python string. The sanitizer escapes internal single quotes as `\'`.
-- **With backslashes**: `r'value'` — raw string. Prevents Python from interpreting `\n`, `\t`, `\U`, etc. as escape sequences. This is critical for Windows paths like `C:\Users\new_folder`.
+**Solution**: Values are quoted via carapace-shlex into complete string literals with Python escape rules (`\` → `\\`, `'` → `\'`, backslash first) — including when the current word is partially quoted, since the token is replaced as a whole. Raw strings (`r'value'`) are deliberately not used: inside a raw string a backslash does not escape the quote, so a value containing `\'` would break out of the string and allow code injection through crafted file names.
 
 The snippet sets `append_closing_quote=False` to prevent xonsh from adding its own closing quote on top of carapace's quoting.
 

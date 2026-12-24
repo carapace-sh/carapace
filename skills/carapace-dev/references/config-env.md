@@ -44,7 +44,7 @@ All defined in `internal/env/env.go`:
 | Constant | Env Var | Purpose |
 |----------|---------|---------|
 | `CARAPACE_COLOR` | `CARAPACE_COLOR` | Enable color explicitly (0=disable) |
-| `CARAPACE_COMPLINE` | `CARAPACE_COMPLINE` | Raw completion line (cmd-clink) |
+| `CARAPACE_COMPLINE` | `CARAPACE_COMPLINE` | Raw completion line passed by the calling shell (bash-ble, cmd-clink, fish, oil, powershell, tcsh, xonsh, zsh) |
 | `CARAPACE_COVERDIR` | `CARAPACE_COVERDIR` | Coverage directory for sandbox tests |
 | `CARAPACE_DESCRIPTION_LENGTH` | `CARAPACE_DESCRIPTION_LENGTH` | Max description length (default 80) |
 | `CARAPACE_EXPERIMENTAL` | `CARAPACE_EXPERIMENTAL` | Enable experimental features |
@@ -55,10 +55,13 @@ All defined in `internal/env/env.go`:
 | `CARAPACE_MERGEFLAGS` | `CARAPACE_MERGEFLAGS` | Merge shorthand/longhand flags into single tag |
 | `CARAPACE_NOSPACE` | `CARAPACE_NOSPACE` | Additional nospace suffixes |
 | `CARAPACE_SANDBOX` | `CARAPACE_SANDBOX` | JSON mock context for sandbox tests |
-| `CARAPACE_SHELL` | `CARAPACE_SHELL` | Overrides the assumed calling shell for compline patching |
+| `CARAPACE_SHELL` | `CARAPACE_SHELL` | Overrides the assumed calling shell for its consumers (compline patching, shell state actions) |
+| `CARAPACE_STATE` | `CARAPACE_STATE` | State items to capture in the generated snippets (`all` or comma-separated) |
+| `CARAPACE_STATE_BASE` | `CARAPACE_STATE_BASE` | Overrides the state directory runtime base for tests |
+| `CARAPACE_STATE_UID` | `CARAPACE_STATE_UID` | Overrides the state directory uid for tests |
+| `CARAPACE_STATE_DIR` | `CARAPACE_STATE_DIR` | Directory provided by the calling shell for passing state files |
 | `CARAPACE_TOOLTIP` | `CARAPACE_TOOLTIP` | Enable tooltip style |
 | `CARAPACE_UNFILTERED` | `CARAPACE_UNFILTERED` | Skip prefix filtering |
-| `CARAPACE_ZSH_HASH_DIRS` | `CARAPACE_ZSH_HASH_DIRS` | Zsh hash directories |
 | `CLICOLOR` | `CLICOLOR` | Disable color (standard CLI convention) |
 | `NO_COLOR` | `NO_COLOR` | Disable color (standard NO_COLOR convention) |
 

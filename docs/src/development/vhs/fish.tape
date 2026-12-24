@@ -12,4 +12,5 @@ Set Shell "fish"
 Hide
 Type@10ms "example _carapace fish | source" Enter
 Type@10ms "clear" Enter
+Sleep 1s
 Show

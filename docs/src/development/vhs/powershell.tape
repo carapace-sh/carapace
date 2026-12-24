@@ -14,4 +14,5 @@ Type@10ms 'Set-PSReadLineOption -Colors @{ "Selection" = "`e[7m" }' Enter
 Type@10ms "Set-PSReadlineKeyHandler -Key Tab -Function MenuComplete" Enter
 Type@10ms "example _carapace powershell | Out-String | Invoke-Expression" Enter
 Type@10ms "clear" Enter
+Sleep 1s
 Show

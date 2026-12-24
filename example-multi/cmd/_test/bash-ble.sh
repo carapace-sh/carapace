@@ -4,11 +4,18 @@ _example-multi_completer() {
   export COMP_POINT
   export COMP_TYPE
   export COMP_WORDBREAKS
-
+  local _carapace_state="/run/user/1000/carapace/state/1000/$$"
+  if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; then
+    compgen -a > "$_carapace_state/aliases"
+    compgen -b > "$_carapace_state/builtins"
+    compgen -A function > "$_carapace_state/functions"
+    jobs 2>/dev/null | while read -r line; do [[ $line =~ \[([0-9]+)\] ]] && echo "%${BASH_REMATCH[1]}"; done > "$_carapace_state/jobs"
+    compgen -v > "$_carapace_state/variables"
+  fi
   local nospace data compline="${COMP_LINE:0:${COMP_POINT}}"
   local command="${COMP_WORDS[0]}"
 
-  data=$(CARAPACE_COMPLINE="${compline}" example-multi "${command}" _carapace bash 2>/dev/null)
+  data=$(CARAPACE_COMPLINE="${compline}" CARAPACE_STATE_DIR="${_carapace_state}" example-multi "${command}" _carapace bash 2>/dev/null)
 
   IFS=$'\001' read -r -d '' nospace data <<<"${data}"
   mapfile -t COMPREPLY < <(echo "${data}")
@@ -32,7 +39,15 @@ _example-multi_completer_ble() {
     local compline="${COMP_LINE:0:${COMP_POINT}}"
     local IFS=$'\n'
     local c
-    mapfile -t c < <(CARAPACE_COMPLINE="$compline" example-multi "${command}" _carapace bash-ble)
+    local _carapace_state="/run/user/1000/carapace/state/1000/$$"
+    if mkdir -m 700 -p "$_carapace_state" 2>/dev/null; then
+      compgen -a > "$_carapace_state/aliases"
+      compgen -b > "$_carapace_state/builtins"
+      compgen -A function > "$_carapace_state/functions"
+      jobs 2>/dev/null | while read -r line; do [[ $line =~ \[([0-9]+)\] ]] && echo "%${BASH_REMATCH[1]}"; done > "$_carapace_state/jobs"
+      compgen -v > "$_carapace_state/variables"
+    fi
+    mapfile -t c < <(CARAPACE_COMPLINE="$compline" CARAPACE_STATE_DIR="${_carapace_state}" example-multi "${command}" _carapace bash-ble)
     [[ "${c[*]}" == "" ]] && c=() # fix for mapfile creating a non-empty array from empty command output
 
     local cand

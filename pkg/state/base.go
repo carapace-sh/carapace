@@ -14,12 +14,12 @@ import (
 // writable by other users. CARAPACE_STATE_BASE overrides it for
 // tests, but must still be an absolute, newline-free path — anything
 // else disables state, so a broken override cannot end up in the
-// generated snippets. Returns "" when nothing qualifies, so the
-// state feature degrades to no state.
+// generated snippets. The returned path uses forward slashes. Returns
+// "" when nothing qualifies, so the state feature degrades to no state.
 func Base() string {
 	if override := os.Getenv(env.CARAPACE_STATE_BASE); override != "" {
 		if filepath.IsAbs(override) && !strings.ContainsAny(override, "\n\r") {
-			return override
+			return filepath.ToSlash(override)
 		}
 		return ""
 	}
@@ -28,7 +28,7 @@ func Base() string {
 		if dir == "" || !filepath.IsAbs(dir) || strings.ContainsAny(dir, "\n\r") || !baseValid(dir) {
 			continue
 		}
-		return dir
+		return filepath.ToSlash(dir)
 	}
 	return ""
 }

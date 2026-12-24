@@ -11,20 +11,20 @@ import (
 )
 
 func TestBase(t *testing.T) {
-	clean := t.TempDir()
+	clean := filepath.ToSlash(t.TempDir())
 
 	t.Run("override", func(t *testing.T) {
 		t.Setenv(env.CARAPACE_STATE_BASE, `C:\somewhere\over\the\rainbow`)
 		for _, name := range []string{"LOCALAPPDATA", "TEMP", "TMP"} {
 			t.Setenv(name, "")
 		}
-		if got := Base(); got != `C:\somewhere\over\the\rainbow` {
+		if got := Base(); got != "C:/somewhere/over/the/rainbow" {
 			t.Errorf("got %v", got)
 		}
 	})
 
 	t.Run("override-relative", func(t *testing.T) {
-		t.Setenv(env.CARAPACE_STATE_BASE, `relative\path`)
+		t.Setenv(env.CARAPACE_STATE_BASE, "relative/path")
 		for _, name := range []string{"LOCALAPPDATA", "TEMP", "TMP"} {
 			t.Setenv(name, "")
 		}
@@ -34,7 +34,7 @@ func TestBase(t *testing.T) {
 	})
 
 	t.Run("override-newline", func(t *testing.T) {
-		t.Setenv(env.CARAPACE_STATE_BASE, "C:\\somewhere\nover")
+		t.Setenv(env.CARAPACE_STATE_BASE, "C:/somewhere\nover")
 		for _, name := range []string{"LOCALAPPDATA", "TEMP", "TMP"} {
 			t.Setenv(name, "")
 		}
@@ -56,7 +56,7 @@ func TestBase(t *testing.T) {
 	t.Run("temp-fallback", func(t *testing.T) {
 		t.Setenv(env.CARAPACE_STATE_BASE, "")
 		t.Setenv("LOCALAPPDATA", "")
-		fallback := t.TempDir()
+		fallback := filepath.ToSlash(t.TempDir())
 		t.Setenv("TEMP", fallback)
 		if got := Base(); got != fallback {
 			t.Errorf("got %v", got)
@@ -87,7 +87,7 @@ func TestBase(t *testing.T) {
 		t.Setenv(env.CARAPACE_STATE_BASE, "")
 		t.Setenv("TEMP", "")
 		t.Setenv("TMP", "")
-		t.Setenv("LOCALAPPDATA", "relative\\path")
+		t.Setenv("LOCALAPPDATA", "relative/path")
 		if got := Base(); got != "" {
 			t.Errorf("got %v", got)
 		}
@@ -119,7 +119,7 @@ func TestUid(t *testing.T) {
 	})
 
 	t.Run("override-numeric-only", func(t *testing.T) {
-		t.Setenv(env.CARAPACE_STATE_UID, `1000"; touch C:\pwned; echo "`)
+		t.Setenv(env.CARAPACE_STATE_UID, `1000"; touch C:/pwned; echo "`)
 		if got := Uid(); got != uidNumber() {
 			t.Errorf("got %v", got)
 		}
@@ -145,7 +145,7 @@ func TestUid(t *testing.T) {
 }
 
 func TestNushellFragmentHasNoChmod(t *testing.T) {
-	t.Setenv(env.CARAPACE_STATE_BASE, `C:\somewhere`)
+	t.Setenv(env.CARAPACE_STATE_BASE, "C:/somewhere")
 	t.Setenv(env.CARAPACE_STATE_UID, "")
 	fragment, err := Snippet("nushell", `'ran' | save -f ($carapace_state | path join "marker")`)
 	if err != nil {

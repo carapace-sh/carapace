@@ -2,7 +2,6 @@ package state
 
 import (
 	"fmt"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -76,10 +75,6 @@ func Snippet(shell, content string) (string, error) {
 	if strings.TrimSpace(content) == "" {
 		return "", fmt.Errorf("empty content")
 	}
-	// Normalizing to forward slashes keeps windows paths free of
-	// backslashes, which every dialect would otherwise need escaped
-	// (or refuses outright, like elvish in double quotes).
-	base = filepath.ToSlash(base)
 	switch shell {
 	case "bash", "bash-ble", "oil", "zsh":
 		return splice(posixPrefix(shlex.Escape(base, shlex.Bash), uid), content, posixSuffix, "  "), nil

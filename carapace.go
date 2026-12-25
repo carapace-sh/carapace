@@ -226,12 +226,14 @@ func (c Carapace) rewriteArgs(e *entry) {
 	// Root-level _carapace: multi-completer snippet + bridge routing
 	if len(os.Args) > 1 && os.Args[1] == "_carapace" {
 		if len(os.Args) < 4 {
-			shell := ""
-			if len(os.Args) > 2 {
-				shell = os.Args[2]
+			if _, ok := env.LookupCompline(); !ok { // a completion request passes the command line through `CARAPACE_COMPLINE`
+				shell := ""
+				if len(os.Args) > 2 {
+					shell = os.Args[2]
+				}
+				fmt.Println(multi.SnippetOrEmpty(shell, e.subcommandNames, e.defaultName, e.snippetFuncs))
+				os.Exit(0)
 			}
-			fmt.Println(multi.SnippetOrEmpty(shell, e.subcommandNames, e.defaultName, e.snippetFuncs))
-			os.Exit(0)
 		}
 		// Route completion/export requests to the correct subcommand.
 		// bridge.ActionCarapace("binary", "identify") calls:

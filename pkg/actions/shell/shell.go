@@ -97,3 +97,20 @@ func ActionVariables() carapace.Action {
 		return shellUid(carapace.ActionValues(readShellKey(state.Variables)...), "variable")
 	}).Tag("shell variables")
 }
+
+// ActionExecutables completes builtins, functions, aliases, commands,
+// and files
+//
+//	ls
+//	./script.sh
+func ActionExecutables() carapace.Action {
+	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
+		return carapace.Batch(
+			ActionBuiltins(),
+			ActionFunctions(false),
+			ActionAliases(),
+			carapace.ActionExecutables(), // shell-defined entities first, filesystem second
+			carapace.ActionFiles(),
+		).ToA()
+	})
+}

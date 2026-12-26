@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/user"
 	"path/filepath"
 	"runtime"
@@ -85,6 +86,144 @@ func (c *Context) Setenv(key, value string) {
 // Envsubst replaces ${var} in the string based on environment variables in current context.
 func (c Context) Envsubst(s string) (string, error) {
 	return envsubst.Eval(s, c.Getenv)
+}
+
+// LookPath searches for an executable named file in the directories listed by
+// the PATH environment variable as set in the context, following the
+// semantics of exec.LookPath. If file is an explicit path (contains a path
+// separator, or a drive name on Windows), it is tried directly and PATH is
+// not consulted. On Windows, the file must have an extension named by the
+// PATHEXT environment variable (.com, .exe, .bat or .cmd when unset), as with
+// exec.LookPath, also for explicit paths. Relative PATH entries and explicit
+// paths are resolved against the context's Dir and the result is made
+// absolute where possible. Unlike exec.LookPath, the current directory is not
+// probed implicitly (no ErrDot is reported).
+func (c Context) LookPath(file string) (string, error) {
+	if isExplicitPath(file) {
+		path, err := c.findExecutable(file, c.pathExts())
+		if err != nil {
+			return "", &exec.Error{Name: file, Err: err}
+		}
+		return path, nil
+	}
+
+	exts := c.pathExts()
+	for _, dir := range filepath.SplitList(c.Getenv("PATH")) {
+		if dir == "" {
+			if runtime.GOOS == "windows" { // consistent with PowerShell
+				continue
+			}
+			dir = "." // Unix shell semantics: path element "" means "."
+		}
+		if !filepath.IsAbs(dir) {
+			dir = c.absPath(dir)
+		}
+		if path, err := c.findExecutable(filepath.Join(dir, file), exts); err == nil {
+			return path, nil
+		}
+	}
+	return "", &exec.Error{Name: file, Err: exec.ErrNotFound}
+}
+
+// isExplicitPath reports whether file is an explicit path that should be
+// tried directly without consulting PATH. On Windows this also includes
+// drive-relative names like "C:myapp".
+func isExplicitPath(file string) bool {
+	if runtime.GOOS == "windows" {
+		return strings.ContainsAny(file, `:\/`)
+	}
+	return strings.Contains(file, "/")
+}
+
+// expandPathExts returns the candidates to check for file, expanding it with
+// the extensions of PATHEXT on Windows, matching the behavior of exec.LookPath.
+func expandPathExts(file string, exts []string) []string {
+	if len(exts) == 0 {
+		return []string{file}
+	}
+	candidates := make([]string, 0, len(exts)+1)
+	if hasExt(file) {
+		candidates = append(candidates, file)
+	}
+	for _, ext := range exts {
+		candidates = append(candidates, file+ext)
+	}
+	return candidates
+}
+
+func hasExt(file string) bool {
+	i := strings.LastIndex(file, ".")
+	return i >= 0 && strings.LastIndexAny(file, `/\:`) < i
+}
+
+// checkExecutable reports whether the given path exists and is executable.
+// Relative paths are resolved against the context's Dir.
+func (c Context) checkExecutable(file string) error {
+	d, err := os.Stat(c.absPath(file))
+	if err != nil {
+		return err
+	}
+	switch m := d.Mode(); {
+	case m.IsDir():
+		return os.ErrPermission
+	case runtime.GOOS == "windows":
+		return nil
+	case m&0o111 != 0:
+		return nil
+	default:
+		return os.ErrPermission
+	}
+}
+
+// absPath resolves path against the context's Dir when it is relative.
+func (c Context) absPath(path string) string {
+	if filepath.IsAbs(path) || c.Dir == "" {
+		return path
+	}
+	return filepath.Join(c.Dir, path)
+}
+
+// pathExts returns the Windows extensions to probe for executables,
+// mirroring the PATHEXT handling of exec.LookPath.
+func (c Context) pathExts() []string {
+	if runtime.GOOS != "windows" {
+		return nil
+	}
+	if v := c.Getenv("PATHEXT"); v != "" {
+		var exts []string
+		for _, ext := range strings.Split(strings.ToLower(v), ";") {
+			if ext == "" {
+				continue
+			}
+			if !strings.HasPrefix(ext, ".") {
+				ext = "." + ext
+			}
+			exts = append(exts, ext)
+		}
+		return exts
+	}
+	return []string{".com", ".exe", ".bat", ".cmd"}
+}
+
+// findExecutable returns the first candidate for file (expanded with the
+// Windows PATHEXT extensions, as with exec.LookPath) that exists and is
+// executable, resolved against the context's Dir.
+func (c Context) findExecutable(file string, exts []string) (string, error) {
+	var err error
+	for _, candidate := range expandPathExts(file, exts) {
+		if err = c.checkExecutable(candidate); err == nil {
+			return c.absPath(candidate), nil
+		}
+	}
+	if len(exts) > 0 {
+		if hasExt(file) {
+			// Match exec.LookPath: a name with an extension failing to resolve
+			// reports a missing file rather than a failed search.
+			return "", os.ErrNotExist
+		}
+		return "", exec.ErrNotFound
+	}
+	return "", err
 }
 
 // Command returns the Cmd struct to execute the named program with the given arguments.

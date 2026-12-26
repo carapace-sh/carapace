@@ -2,9 +2,9 @@ package carapace
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/user"
 	"path/filepath"
 	"runtime"
@@ -88,66 +88,142 @@ func (c Context) Envsubst(s string) (string, error) {
 	return envsubst.Eval(s, c.Getenv)
 }
 
-// LookPath searches for an executable named file in the directories named by
-// the PATH environment variable as set in the context. If file contains a slash,
-// it is tried directly. The result may be an absolute path or a relative path to
-// the current context's Dir.
+// LookPath searches for an executable named file in the directories listed by
+// the PATH environment variable as set in the context, following the
+// semantics of exec.LookPath. If file is an explicit path (contains a path
+// separator, or a drive name on Windows), it is tried directly and PATH is
+// not consulted. On Windows, the file must have an extension named by the
+// PATHEXT environment variable (.com, .exe, .bat or .cmd when unset), as with
+// exec.LookPath, also for explicit paths. Relative PATH entries and explicit
+// paths are resolved against the context's Dir and the result is made
+// absolute where possible. Unlike exec.LookPath, the current directory is not
+// probed implicitly (no ErrDot is reported).
 func (c Context) LookPath(file string) (string, error) {
-	if strings.Contains(file, "/") {
-		err := findExecutable(file, c.Dir)
-		if err == nil {
-			return file, nil
+	if isExplicitPath(file) {
+		path, err := c.findExecutable(file, c.pathExts())
+		if err != nil {
+			return "", &exec.Error{Name: file, Err: err}
 		}
-		return "", &execError{file, err}
+		return path, nil
 	}
-	path := c.Getenv("PATH")
-	for _, dir := range filepath.SplitList(path) {
+
+	exts := c.pathExts()
+	for _, dir := range filepath.SplitList(c.Getenv("PATH")) {
 		if dir == "" {
-			dir = "."
+			if runtime.GOOS == "windows" { // consistent with PowerShell
+				continue
+			}
+			dir = "." // Unix shell semantics: path element "" means "."
 		}
 		if !filepath.IsAbs(dir) {
-			dir = filepath.Join(c.Dir, dir)
+			dir = c.absPath(dir)
 		}
-		path := filepath.Join(dir, file)
-		if err := findExecutable(path, ""); err == nil {
-			if !filepath.IsAbs(path) {
-				return path, nil
-			}
+		if path, err := c.findExecutable(filepath.Join(dir, file), exts); err == nil {
 			return path, nil
 		}
 	}
-	return "", &execError{file, errors.New("not found in PATH")}
+	return "", &exec.Error{Name: file, Err: exec.ErrNotFound}
 }
 
-type execError struct {
-	name string
-	err  error
-}
-
-func (e *execError) Error() string {
-	return fmt.Sprintf("executable %q not found: %v", e.name, e.err)
-}
-
-func (e *execError) Unwrap() error {
-	return e.err
-}
-
-// findExecutable checks if the file at the given path is executable.
-// When the path is relative and baseDir is non-empty, the check is performed
-// relative to baseDir.
-func findExecutable(file string, baseDir string) error {
-	p := file
-	if baseDir != "" && !filepath.IsAbs(file) {
-		p = filepath.Join(baseDir, file)
+// isExplicitPath reports whether file is an explicit path that should be
+// tried directly without consulting PATH. On Windows this also includes
+// drive-relative names like "C:myapp".
+func isExplicitPath(file string) bool {
+	if runtime.GOOS == "windows" {
+		return strings.ContainsAny(file, `:\/`)
 	}
-	d, err := os.Stat(p)
+	return strings.Contains(file, "/")
+}
+
+// expandPathExts returns the candidates to check for file, expanding it with
+// the extensions of PATHEXT on Windows, matching the behavior of exec.LookPath.
+func expandPathExts(file string, exts []string) []string {
+	if len(exts) == 0 {
+		return []string{file}
+	}
+	candidates := make([]string, 0, len(exts)+1)
+	if hasExt(file) {
+		candidates = append(candidates, file)
+	}
+	for _, ext := range exts {
+		candidates = append(candidates, file+ext)
+	}
+	return candidates
+}
+
+func hasExt(file string) bool {
+	i := strings.LastIndex(file, ".")
+	return i >= 0 && strings.LastIndexAny(file, `/\:`) < i
+}
+
+// checkExecutable reports whether the given path exists and is executable.
+// Relative paths are resolved against the context's Dir.
+func (c Context) checkExecutable(file string) error {
+	d, err := os.Stat(c.absPath(file))
 	if err != nil {
 		return err
 	}
-	if m := d.Mode(); !m.IsDir() && m&0o111 != 0 {
+	switch m := d.Mode(); {
+	case m.IsDir():
+		return os.ErrPermission
+	case runtime.GOOS == "windows":
+		return nil
+	case m&0o111 != 0:
+		return nil
+	default:
+		return os.ErrPermission
+	}
+}
+
+// absPath resolves path against the context's Dir when it is relative.
+func (c Context) absPath(path string) string {
+	if filepath.IsAbs(path) || c.Dir == "" {
+		return path
+	}
+	return filepath.Join(c.Dir, path)
+}
+
+// pathExts returns the Windows extensions to probe for executables,
+// mirroring the PATHEXT handling of exec.LookPath.
+func (c Context) pathExts() []string {
+	if runtime.GOOS != "windows" {
 		return nil
 	}
-	return os.ErrPermission
+	if v := c.Getenv("PATHEXT"); v != "" {
+		var exts []string
+		for _, ext := range strings.Split(strings.ToLower(v), ";") {
+			if ext == "" {
+				continue
+			}
+			if !strings.HasPrefix(ext, ".") {
+				ext = "." + ext
+			}
+			exts = append(exts, ext)
+		}
+		return exts
+	}
+	return []string{".com", ".exe", ".bat", ".cmd"}
+}
+
+// findExecutable returns the first candidate for file (expanded with the
+// Windows PATHEXT extensions, as with exec.LookPath) that exists and is
+// executable, resolved against the context's Dir.
+func (c Context) findExecutable(file string, exts []string) (string, error) {
+	var err error
+	for _, candidate := range expandPathExts(file, exts) {
+		if err = c.checkExecutable(candidate); err == nil {
+			return c.absPath(candidate), nil
+		}
+	}
+	if len(exts) > 0 {
+		if hasExt(file) {
+			// Match exec.LookPath: a name with an extension failing to resolve
+			// reports a missing file rather than a failed search.
+			return "", os.ErrNotExist
+		}
+		return "", exec.ErrNotFound
+	}
+	return "", err
 }
 
 // Command returns the Cmd struct to execute the named program with the given arguments.

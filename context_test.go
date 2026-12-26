@@ -1,7 +1,9 @@
 package carapace
 
 import (
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -143,102 +145,82 @@ func TestEnvsubst(t *testing.T) {
 		})
 	}
 }
-
-func TestLookPathAbsolute(t *testing.T) {
-	c := Context{Dir: "/tmp"}
-	path, err := c.LookPath("/bin/sh")
-	if err != nil {
-		t.Fatal(err)
+func TestLookPath(t *testing.T) {
+	binary := "myapp"
+	if runtime.GOOS == "windows" {
+		binary += ".exe"
 	}
-	if path != "/bin/sh" {
-		t.Fatalf("expected /bin/sh, got %v", path)
-	}
-}
 
-func TestLookPathFromPATH(t *testing.T) {
-	c := Context{Dir: "/tmp"}
-	c.Setenv("PATH", "/usr/local/bin:/usr/bin:/bin")
-	_, err := c.LookPath("sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestLookPathCustomPATH(t *testing.T) {
 	tmpDir := t.TempDir()
-	binPath := filepath.Join(tmpDir, "myapp")
-	if err := os.WriteFile(binPath, []byte("#!/bin/sh"), 0o755); err != nil {
+	binDir := filepath.Join(tmpDir, "bin")
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	c := Context{Dir: "/tmp"}
-	c.Setenv("PATH", tmpDir)
-	path, err := c.LookPath("myapp")
-	if err != nil {
+	myapp := filepath.Join(binDir, binary)
+	if err := os.WriteFile(myapp, []byte("#!/bin/sh"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if path != binPath {
-		t.Fatalf("expected %v, got %v", binPath, path)
+	local := filepath.Join(tmpDir, binary)
+	if err := os.WriteFile(local, []byte("#!/bin/sh"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	cases := map[string]struct {
+		dir      string
+		env      []string
+		file     string
+		expected string
+	}{
+		"absolute":           {file: myapp, expected: myapp},
+		"from PATH":          {dir: tmpDir, env: []string{"PATH=" + binDir}, file: binary, expected: myapp},
+		"relative PATH":      {dir: tmpDir, env: []string{"PATH=."}, file: binary, expected: local},
+		"relative PATH dir":  {dir: tmpDir, env: []string{"PATH=bin"}, file: binary, expected: myapp},
+		"relative file":      {dir: tmpDir, file: "./" + binary, expected: local},
+		"not found":          {dir: tmpDir, env: []string{"PATH=" + binDir}, file: "doesnotexist"},
+		"empty PATH":         {dir: tmpDir, env: []string{"PATH="}, file: binary},
+		"PATH outside":       {dir: tmpDir, env: []string{"PATH=/nonexistent"}, file: binary},
+		"file in slash form": {file: binDir + "/" + binary, expected: myapp},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			c := Context{Dir: tc.dir}
+			for _, e := range tc.env {
+				key, value, _ := strings.Cut(e, "=")
+				c.Setenv(key, value)
+			}
+
+			actual, err := c.LookPath(tc.file)
+			if tc.expected == "" {
+				if err == nil {
+					t.Fatalf("expected error, got %v", actual)
+				}
+				if !errors.Is(err, exec.ErrNotFound) {
+					t.Fatalf("expected exec.ErrNotFound, got %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if actual != tc.expected {
+				t.Fatalf("expected %v, got %v", tc.expected, actual)
+			}
+		})
 	}
 }
 
-func TestLookPathNotFound(t *testing.T) {
-	c := Context{Dir: "/tmp"}
-	c.Setenv("PATH", "/nonexistent")
-	_, err := c.LookPath("doesnotexist")
-	if err == nil {
-		t.Fatal("expected error for nonexistent executable")
+func TestLookPathNotExecutable(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("regular files are always executable on Windows")
 	}
-}
+	plain := filepath.Join(t.TempDir(), "plain")
+	if err := os.WriteFile(plain, []byte("#!/bin/sh"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
-func TestLookPathEmptyPATH(t *testing.T) {
-	c := Context{Dir: "/tmp"}
-	c.Setenv("PATH", "")
-	_, err := c.LookPath("sh")
-	if err == nil {
-		t.Fatal("expected error when PATH is empty")
-	}
-}
-
-func TestLookPathRelativeWithSlash(t *testing.T) {
-	tmpDir := t.TempDir()
-	binPath := filepath.Join(tmpDir, "mybin")
-	if err := os.WriteFile(binPath, []byte("#!/bin/sh"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	c := Context{Dir: tmpDir}
-	path, err := c.LookPath("./mybin")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if path != "./mybin" {
-		t.Fatalf("expected ./mybin, got %v", path)
-	}
-}
-
-func TestLookPathUsesContextEnv(t *testing.T) {
-	c := Context{Dir: "/tmp"}
-	c.Env = []string{"PATH=/custom/bin:/bin"}
-	path, err := c.LookPath("sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if path != "/bin/sh" {
-		t.Fatalf("expected /bin/sh, got %v", path)
-	}
-}
-
-func TestLookPathRespectsDir(t *testing.T) {
-	tmpDir := t.TempDir()
-	localBin := filepath.Join(tmpDir, "localbin")
-	if err := os.WriteFile(localBin, []byte("#!/bin/sh"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	c := Context{Dir: tmpDir, Env: []string{"PATH=."}}
-	path, err := c.LookPath("localbin")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if path != localBin {
-		t.Fatalf("expected %v, got %v", localBin, path)
+	c := Context{}
+	if _, err := c.LookPath(plain); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("expected os.ErrPermission, got %v", err)
 	}
 }

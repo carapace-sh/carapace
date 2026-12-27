@@ -3,8 +3,10 @@ package bash
 import (
 	"os"
 	"strconv"
+	"strings"
 
 	shlex "github.com/carapace-sh/carapace-shlex/v2"
+	"github.com/carapace-sh/carapace/internal/env"
 )
 
 // RedirectError current position is a redirect like `echo test >[TAB]`.
@@ -27,6 +29,7 @@ const (
 	COMP_TYPE_LIST_NOT_UNMODIFIED  = "64" // ‘@’, to list completions if the word is not unmodified
 )
 
+// CompLine returns the command line up to the cursor.
 func CompLine() (string, bool) {
 	line, ok := os.LookupEnv("COMP_LINE")
 	if !ok {
@@ -39,11 +42,28 @@ func CompLine() (string, bool) {
 	}
 
 	pointI, err := strconv.Atoi(point)
-	if err != nil || len(line) < pointI {
+	if err != nil || pointI < 0 || len(line) < pointI {
 		return "", false
 	}
 
-	return line[:pointI], true
+	// the snippet already cut the line at the cursor
+	if compline := env.Compline(); compline != "" && strings.HasPrefix(line, compline) {
+		return compline, true
+	}
+
+	// `COMP_POINT` counts characters, but bytes in a single-byte locale
+	cut := pointI
+	for index := range line {
+		if pointI == 0 {
+			return line[:index], true
+		}
+		pointI--
+	}
+	if pointI == 0 {
+		return line, true
+	}
+	// the offset is beyond the character count, so it must be a byte offset
+	return line[:cut], true
 }
 
 // Patch patches args if `COMP_LINE` environment variable is set.

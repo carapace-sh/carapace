@@ -50,36 +50,6 @@ var displayReplacer = strings.NewReplacer(
 	`${`, `\\\${`,
 )
 
-func commonPrefix(a, b string) string {
-	i := 0
-	for i < len(a) && i < len(b) && a[i] == b[i] {
-		i++
-	}
-	return a[0:i]
-}
-
-func commonDisplayPrefix(values ...common.RawValue) (prefix string) {
-	for index, val := range values {
-		if index == 0 {
-			prefix = val.Display
-		} else {
-			prefix = commonPrefix(prefix, val.Display)
-		}
-	}
-	return
-}
-
-func commonValuePrefix(values ...common.RawValue) (prefix string) {
-	for index, val := range values {
-		if index == 0 {
-			prefix = val.Value
-		} else {
-			prefix = commonPrefix(prefix, val.Value)
-		}
-	}
-	return
-}
-
 // ActionRawValues formats values for bash.
 func ActionRawValues(currentWord string, meta common.Meta, values common.RawValues) string {
 	compline := env.Compline()
@@ -105,9 +75,9 @@ func ActionRawValues(currentWord string, meta common.Meta, values common.RawValu
 		values = extended
 	}
 
-	if len(values) > 1 && commonDisplayPrefix(values...) != "" {
+	if len(values) > 1 && values.CommonDisplayPrefix() != "" {
 		// When all display values have the same prefix bash will insert it as partial completion (which skips prefixes/formatting).
-		if valuePrefix := commonValuePrefix(values...); lastSegment != valuePrefix && strings.HasPrefix(valuePrefix, lastSegment) {
+		if valuePrefix := values.CommonValuePrefix(); lastSegment != valuePrefix && strings.HasPrefix(valuePrefix, lastSegment) {
 			// replace values with common value prefix as it extends the current word
 			values = common.RawValuesFrom(valuePrefix)
 		} else {

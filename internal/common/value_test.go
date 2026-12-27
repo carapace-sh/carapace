@@ -77,6 +77,41 @@ func TestFilterPrefix(t *testing.T) {
 	}
 }
 
+func TestCommonValuePrefix(t *testing.T) {
+	tests := []struct {
+		name     string
+		values   RawValues
+		expected string
+	}{
+		{"none", RawValues{}, ""},
+		{"single", RawValuesFrom("abc"), "abc"},
+		{"ascii", RawValuesFrom("abcdef", "abcdxy"), "abcd"},
+		{"one value is the prefix", RawValuesFrom("ab", "abc"), "ab"},
+		{"shared first byte", RawValuesFrom("Документы", "Загрузки"), ""},
+		{"shared character", RawValuesFrom("Документы", "Дом"), "До"},
+		{"one multibyte value is the prefix", RawValuesFrom("Д", "Документы"), "Д"},
+		{"shorter multibyte value", RawValuesFrom("Дом", "До"), "До"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if actual := test.values.CommonValuePrefix(); actual != test.expected {
+				t.Errorf("expected %q, got %q", test.expected, actual)
+			}
+		})
+	}
+}
+
+func TestCommonDisplayPrefix(t *testing.T) {
+	values := RawValues{
+		{Value: "Документы", Display: "Документы"},
+		{Value: "doc", Display: "Дом"},
+	}
+	if actual := values.CommonDisplayPrefix(); actual != "До" {
+		t.Errorf("expected %q, got %q", "До", actual)
+	}
+}
+
 func equalRawValues(a, b RawValue) bool {
 	return a.Value == b.Value && a.Display == b.Display && a.Description == b.Description
 }

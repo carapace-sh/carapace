@@ -4,6 +4,7 @@ package common
 import (
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/carapace-sh/carapace/internal/env"
 	"github.com/carapace-sh/carapace/pkg/match"
@@ -41,6 +42,45 @@ func (r RawValue) TrimmedDescription() string {
 
 // RawValues is an alias for []RawValue.
 type RawValues []RawValue
+
+// CommonDisplayPrefix returns the longest common display prefix without splitting a character.
+func (r RawValues) CommonDisplayPrefix() string {
+	prefix := ""
+	for index, val := range r {
+		if index == 0 {
+			prefix = val.Display
+		} else {
+			prefix = commonPrefix(prefix, val.Display)
+		}
+	}
+	return prefix
+}
+
+// CommonValuePrefix returns the longest common value prefix without splitting a character.
+func (r RawValues) CommonValuePrefix() string {
+	prefix := ""
+	for index, val := range r {
+		if index == 0 {
+			prefix = val.Value
+		} else {
+			prefix = commonPrefix(prefix, val.Value)
+		}
+	}
+	return prefix
+}
+
+// commonPrefix returns the longest common prefix without splitting a character.
+func commonPrefix(a, b string) string {
+	i := 0
+	for i < len(a) {
+		_, size := utf8.DecodeRuneInString(a[i:])
+		if !strings.HasPrefix(b[i:], a[i:i+size]) {
+			break
+		}
+		i += size
+	}
+	return a[0:i]
+}
 
 // RawValuesFrom creates RawValues from given values.
 func RawValuesFrom(values ...string) RawValues {

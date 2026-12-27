@@ -178,6 +178,8 @@ func TestCompLine(t *testing.T) {
 		{"middle of line without compline", "", "example Дом --flag", 11, "example Дом"},
 		{"start of line without compline", "", "Дом", 0, ""},
 		{"byte offset of a single byte locale", "example Дом", "example Дом --flag", 14, "example Дом"},
+		{"byte offset beyond the character count", "", "Дом", 4, "До"},
+		{"byte offset at the end", "", "Дом", 6, "Дом"},
 		{"compline of another command line", "other", "example Дом --flag", 11, "example Дом"},
 	}
 
@@ -188,6 +190,27 @@ func TestCompLine(t *testing.T) {
 			t.Setenv("COMP_POINT", strconv.Itoa(test.point))
 			if actual, ok := CompLine(); !ok || actual != test.expected {
 				t.Errorf("expected %q, got %q (%v)", test.expected, actual, ok)
+			}
+		})
+	}
+}
+
+func TestCompLineInvalidPoint(t *testing.T) {
+	tests := []struct {
+		name  string
+		point string
+	}{
+		{"negative", "-1"},
+		{"not a number", "x"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("CARAPACE_COMPLINE", "")
+			t.Setenv("COMP_LINE", "Дом")
+			t.Setenv("COMP_POINT", test.point)
+			if _, ok := CompLine(); ok {
+				t.Error("expected false")
 			}
 		})
 	}

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/carapace-sh/carapace/internal/common"
 )
@@ -38,42 +37,7 @@ var quoter = strings.NewReplacer(
 	`\`, `\\`,
 )
 
-// commonPrefix returns the longest common prefix without splitting a character.
-func commonPrefix(a, b string) string {
-	i := 0
-	for i < len(a) {
-		_, size := utf8.DecodeRuneInString(a[i:])
-		if !strings.HasPrefix(b[i:], a[i:i+size]) {
-			break
-		}
-		i += size
-	}
-	return a[0:i]
-}
-
-func commonDisplayPrefix(values ...common.RawValue) (prefix string) {
-	for index, val := range values {
-		if index == 0 {
-			prefix = val.Display
-		} else {
-			prefix = commonPrefix(prefix, val.Display)
-		}
-	}
-	return
-}
-
-func commonValuePrefix(values ...common.RawValue) (prefix string) {
-	for index, val := range values {
-		if index == 0 {
-			prefix = val.Value
-		} else {
-			prefix = commonPrefix(prefix, val.Value)
-		}
-	}
-	return
-}
-
-// ActionRawValues formats values for bash.
+// ActionRawValues formats values for tcsh.
 func ActionRawValues(currentWord string, meta common.Meta, values common.RawValues) string {
 	lastSegment := currentWord // last segment of currentWord split by COMP_WORDBREAKS
 
@@ -88,12 +52,11 @@ func ActionRawValues(currentWord string, meta common.Meta, values common.RawValu
 		}
 	}
 
-	if len(values) > 1 && commonDisplayPrefix(values...) != "" {
-		// When all display values have the same prefix bash will insert is as partial completion (which skips prefixes/formatting).
-		if valuePrefix := commonValuePrefix(values...); lastSegment != valuePrefix {
+	if len(values) > 1 && values.CommonDisplayPrefix() != "" {
+		// When all display values have the same prefix tcsh will insert it as partial completion (which skips prefixes/formatting).
+		if valuePrefix := values.CommonValuePrefix(); lastSegment != valuePrefix {
 			// replace values with common value prefix (`\001` is removed in snippet and compopt nospace will be set)
-			values = common.RawValuesFrom(commonValuePrefix(values...)) // TODO nospaceIndicator
-			//values = common.RawValuesFrom(commonValuePrefix(values...) + nospaceIndicator)
+			values = common.RawValuesFrom(values.CommonValuePrefix()) // TODO nospaceIndicator
 		} else {
 			// prevent insertion of partial display values by prefixing one with space
 			values[0].Display = " " + values[0].Display

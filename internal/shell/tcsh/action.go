@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/carapace-sh/carapace/internal/common"
 )
@@ -37,10 +38,15 @@ var quoter = strings.NewReplacer(
 	`\`, `\\`,
 )
 
+// commonPrefix returns the longest common prefix without splitting a character.
 func commonPrefix(a, b string) string {
 	i := 0
-	for i < len(a) && i < len(b) && a[i] == b[i] {
-		i++
+	for i < len(a) {
+		_, size := utf8.DecodeRuneInString(a[i:])
+		if !strings.HasPrefix(b[i:], a[i:i+size]) {
+			break
+		}
+		i += size
 	}
 	return a[0:i]
 }

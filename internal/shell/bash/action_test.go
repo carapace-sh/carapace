@@ -138,3 +138,57 @@ func TestActionRawValuesQuotingPartialCompletion(t *testing.T) {
 		t.Errorf("expected %q, got %q", expected, actual)
 	}
 }
+
+func TestActionRawValuesPartialCompletionNonASCII(t *testing.T) {
+	tests := []struct {
+		name     string
+		word     string
+		values   []string
+		expected string
+	}{
+		{"shared first byte", "", []string{"Документы", "Загрузки"}, "false\001Документы\nЗагрузки"},
+		{"shared character", "", []string{"Документы", "Дом"}, "true\001До"},
+		{"extends current word", "Д", []string{"Документы", "Дом"}, "true\001До"},
+		{"one value is the prefix", "", []string{"Дом", "Домен"}, "true\001Дом"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("CARAPACE_COMPLINE", "example "+test.word)
+			wordbreakPrefix, compType = "", COMP_TYPE_NORMAL
+			actual := ActionRawValues(test.word, common.Meta{}, common.RawValuesFrom(test.values...))
+			if actual != test.expected {
+				t.Errorf("expected %q, got %q", test.expected, actual)
+			}
+		})
+	}
+}
+
+func TestCompLine(t *testing.T) {
+	tests := []struct {
+		name     string
+		compline string
+		line     string
+		point    int
+		expected string
+	}{
+		{"end of line", "example Дом", "example Дом", 11, "example Дом"},
+		{"middle of line", "example Дом", "example Дом --flag", 11, "example Дом"},
+		{"end of line without compline", "", "example Дом", 11, "example Дом"},
+		{"middle of line without compline", "", "example Дом --flag", 11, "example Дом"},
+		{"start of line without compline", "", "Дом", 0, ""},
+		{"byte offset of a single byte locale", "example Дом", "example Дом --flag", 14, "example Дом"},
+		{"compline of another command line", "other", "example Дом --flag", 11, "example Дом"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("CARAPACE_COMPLINE", test.compline)
+			t.Setenv("COMP_LINE", test.line)
+			t.Setenv("COMP_POINT", strconv.Itoa(test.point))
+			if actual, ok := CompLine(); !ok || actual != test.expected {
+				t.Errorf("expected %q, got %q (%v)", test.expected, actual, ok)
+			}
+		})
+	}
+}

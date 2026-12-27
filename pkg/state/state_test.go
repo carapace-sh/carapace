@@ -310,7 +310,7 @@ func TestPruneGuards(t *testing.T) {
 	for _, dir := range []string{"", "relative/path", filepath.Join(uid, "missing", "99999")} {
 		t.Run(dir, func(t *testing.T) {
 			t.Setenv(env.CARAPACE_STATE_DIR, dir)
-			Prune()
+			prune()
 
 			for _, path := range stale {
 				if _, err := os.Stat(path); err != nil {
@@ -337,7 +337,7 @@ func TestPruneThresholdBoundary(t *testing.T) {
 	}
 
 	t.Setenv(env.CARAPACE_STATE_DIR, filepath.Join(uid, "99999"))
-	Prune()
+	prune()
 
 	for _, path := range stale {
 		if _, err := os.Stat(path); err != nil {
@@ -368,7 +368,7 @@ func TestPrune(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(env.CARAPACE_STATE_DIR, filepath.Join(uid, "99999"))
-	Prune()
+	prune()
 
 	if _, err := os.Stat(stale[0]); !os.IsNotExist(err) {
 		t.Errorf("stale directory not removed: %v", err)
@@ -398,7 +398,7 @@ func TestPruneScopeSymlink(t *testing.T) {
 	}
 
 	t.Setenv(env.CARAPACE_STATE_DIR, filepath.Join(root, "carapace", "state", "12345", "99999"))
-	Prune()
+	prune()
 
 	for _, path := range stale {
 		if _, err := os.Stat(path); err != nil {
@@ -423,7 +423,7 @@ func TestPruneLayoutMismatch(t *testing.T) {
 	}
 
 	t.Setenv(env.CARAPACE_STATE_DIR, filepath.Join(uid, "99999"))
-	Prune()
+	prune()
 
 	for _, path := range stale {
 		if _, err := os.Stat(path); err != nil {
@@ -489,7 +489,7 @@ func TestPruneForeignContent(t *testing.T) {
 	}
 
 	t.Setenv(env.CARAPACE_STATE_DIR, filepath.Join(uid, "99999"))
-	Prune()
+	prune()
 
 	if _, err := os.Stat(stateFile); !os.IsNotExist(err) {
 		t.Errorf("stale directory not removed: %v", err)
@@ -525,7 +525,7 @@ func TestPruneForeignOwned(t *testing.T) {
 	}
 
 	t.Setenv(env.CARAPACE_STATE_DIR, filepath.Join(uid, "99999"))
-	Prune()
+	prune()
 
 	if _, err := os.Stat(foreign); err != nil {
 		t.Errorf("foreign-owned directory removed unexpectedly: %v", err)
@@ -558,7 +558,7 @@ func TestPruneForeignOwnedScope(t *testing.T) {
 	}
 
 	t.Setenv(env.CARAPACE_STATE_DIR, filepath.Join(uid, "99999"))
-	Prune()
+	prune()
 
 	for _, path := range stale {
 		if _, err := os.Stat(path); err != nil {
@@ -589,7 +589,7 @@ func TestPruneSymlinkedEntry(t *testing.T) {
 	}
 
 	t.Setenv(env.CARAPACE_STATE_DIR, filepath.Join(uid, "99999"))
-	Prune()
+	prune()
 
 	if _, err := os.Stat(symlinked); err != nil {
 		t.Errorf("directory with symlinked entry removed unexpectedly: %v", err)

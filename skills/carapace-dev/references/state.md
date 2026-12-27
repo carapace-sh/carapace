@@ -6,7 +6,7 @@ Reference for carapace's shell state directory mechanism — the `CARAPACE_STATE
 
 | File | Purpose |
 |------|---------|
-| `pkg/state/state.go` | `Value` reader, `Prune` cleanup, guards |
+| `pkg/state/state.go` | `Value` reader, `Prune`/`AwaitPrune` cleanup, guards |
 | `pkg/state/item.go` | Standard state item name constants |
 | `pkg/state/selected.go` | `Selected` / `SetupSelected` — `CARAPACE_STATE` selection |
 | `pkg/actions/shell/` | `ActionAliases`, `ActionBuiltins`, `ActionFunctions`, `ActionJobSpecs`, `ActionVariables` (mirrors carapace-bin's layout), carrying `<shell>://<item>/<value>` uids (`bash://builtin/echo`, …) |
@@ -127,9 +127,11 @@ Note that the scope checks verify only the leaf per-pid directory, the two scope
 
 ## Prune Behavior
 
-- Triggered at the start of every completion (`complete.go`), asynchronous relative to the completion itself.
+- Spawned on the initial call from a shell (`command.go`): the `_carapace` Run starts the scan in a goroutine before the completion and joins it with a bounded wait (`AwaitPrune`, 10ms) after the completion output was written, so removal is deterministic without delaying the user-visible output. Nested re-invocations in export format (bridges, subcommand resolution — several per keystroke) neither spawn a scan nor join one.
+- Within one process only the first completion gets a deterministic join; later ones (bridges, embedded usage) are best-effort, as the signal channel closes once per process.
 - Only acts above the 16-sibling threshold within the same uid scope; each candidate's full layout (including the `carapace` and `state` scope names), the match with the invoking user's scope and its ownership are re-verified immediately before the removal.
 - A dead shell's directory is removed once its newest state file is older than 15 minutes (`stateTTL`).
+- A scan that hits the wait timeout is abandoned and retried by the next completion.
 - A shell that loses its directory recreates it on the next completion; tmpfs is reclaimed at logout regardless.
 
 ## References

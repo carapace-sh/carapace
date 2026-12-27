@@ -2,7 +2,6 @@ package condition
 
 import (
 	"os"
-	"os/exec"
 	"runtime"
 	"slices"
 	"strings"
@@ -25,12 +24,11 @@ func Os(s ...string) func(c carapace.Context) bool {
 	}
 }
 
-// Excutable returns true if any of the given strings matches an executable in PATH.
+// Executable returns true if any of the given strings matches an executable in PATH.
 func Executable(s ...string) func(c carapace.Context) bool {
 	return func(c carapace.Context) bool {
 		for _, executable := range s {
-			// TODO needs to use Context.Env
-			if _, err := exec.LookPath(executable); err == nil {
+			if _, err := c.LookPath(executable); err == nil {
 				return true
 			}
 		}

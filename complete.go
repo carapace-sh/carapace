@@ -12,13 +12,10 @@ import (
 	"github.com/carapace-sh/carapace/internal/shell/compline"
 	"github.com/carapace-sh/carapace/internal/shell/nushell"
 	"github.com/carapace-sh/carapace/pkg/ps"
-	"github.com/carapace-sh/carapace/pkg/state"
 	"github.com/spf13/cobra"
 )
 
 func complete(cmd *cobra.Command, args []string) (string, error) {
-	go state.Prune()
-
 	if len(args) > 0 {
 		if shell.IsShell(args[0]) {
 			env.AssumeShell(args[0]) // let consumers see the calling shell unless `CARAPACE_SHELL` overrides it

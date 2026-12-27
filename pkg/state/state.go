@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/carapace-sh/carapace/internal/env"
@@ -33,14 +34,53 @@ const stateTTL = 15 * time.Minute
 // prune is started, so healthy systems never pay for it.
 const pruneThreshold = 16
 
-// Prune removes state directories of shells that stopped updating
-// them within the TTL. It does nothing unless more sibling state
-// directories than the threshold exist within the same user scope.
-// As the directory is provided through the environment and could
-// therefore point anywhere, it is first verified to follow the
-// expected <runtime>/<Scope>/<uid>/<pid> layout with real scope
-// components.
+// pruneWaitTimeout bounds how long AwaitPrune waits for the prune scan,
+// so that a pathological scan cannot stall the completion process; a
+// scan that hits the timeout is abandoned and retried by the next
+// completion.
+const pruneWaitTimeout = 10 * time.Millisecond
+
+// pruneDone is closed by Prune when the scan finished. It is created
+// eagerly so that AwaitPrune can never miss a scan whose goroutine has
+// not been scheduled yet. Processes usually run a single completion, so
+// the channel closes once; repeated completions within one process
+// (bridges, embedded usage) keep best-effort joins after the first.
+// Prune and AwaitPrune are called from the single-threaded completion
+// path, so the channel needs no further synchronization.
+var pruneDone = make(chan struct{})
+var pruneClose sync.Once
+
+// Prune removes state directories of shells that stopped updating them
+// within the TTL. It does nothing unless more sibling state directories
+// than the threshold exist within the same user scope, so healthy
+// systems never scan for them. As the directory is provided through the
+// environment and could therefore point anywhere, it is first verified
+// to follow the expected <runtime>/<Scope>/<uid>/<pid> layout with real
+// scope components.
+//
+// The scan runs in the goroutine spawned by the completion (`go
+// state.Prune()`), so it does not extend the completion; AwaitPrune
+// awaits it afterwards so that the removal is deterministic.
 func Prune() {
+	defer pruneClose.Do(func() { close(pruneDone) })
+	prune()
+}
+
+// AwaitPrune waits for the prune scan, bounded by pruneWaitTimeout, so
+// that stale directories are removed deterministically. It is called
+// after the completion output was written: the scan usually finishes
+// within a millisecond while the shell renders the already-delivered
+// candidates, and the timeout only bounds a pathological scan.
+func AwaitPrune() {
+	select {
+	case <-pruneDone:
+	case <-time.After(pruneWaitTimeout):
+	}
+}
+
+// prune runs the scan synchronously, without the channel of Prune, for
+// tests and benchmarks that call it repeatedly within one process.
+func prune() {
 	dir := os.Getenv(env.CARAPACE_STATE_DIR)
 	if dir == "" || !filepath.IsAbs(dir) || !matchesLayout(dir) || !scopeReal(dir) {
 		return

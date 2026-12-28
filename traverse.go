@@ -12,7 +12,12 @@ import (
 
 func traverse(cmd *cobra.Command, args []string) (Action, Context) {
 	LOG.Printf("traverse called for %#v with args %#v\n", cmd.Name(), args)
-	storage.preRun(cmd, args)
+	err := storage.preRun(cmd, args)
+	context := NewContext(args...)
+	context.cmd = cmd
+	if err != nil {
+		return ActionMessage(err.Error()), context
+	}
 
 	if env.Lenient() {
 		LOG.Printf("allowing unknown flags")
@@ -26,8 +31,6 @@ func traverse(cmd *cobra.Command, args []string) (Action, Context) {
 	fs := pflagfork.FlagSet{FlagSet: cmd.Flags()}
 	var dash bool // dash encountered
 
-	context := NewContext(args...)
-	context.cmd = cmd
 loop:
 	for i, arg := range context.Args {
 		switch {

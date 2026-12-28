@@ -343,6 +343,22 @@ func TestTest(t *testing.T) {
 	Test(t)
 }
 
+func TestPreRunE(t *testing.T) {
+	cmd := &cobra.Command{Use: "test"}
+	c := Gen(cmd)
+	var calls []string
+	c.PreRun(func(*cobra.Command, []string) { calls = append(calls, "first") })
+	c.PreRunE(func(cmd *cobra.Command, args []string) error {
+		calls = append(calls, cmd.Name(), args[0])
+		return os.ErrInvalid
+	})
+	c.PreRun(func(*cobra.Command, []string) { t.Fatal("unexpected hook after error") })
+
+	action, context := traverse(cmd, []string{"arg"})
+	assert.Equal(t, []string{"first", "test", "arg"}, calls)
+	assert.Equal(t, []string{os.ErrInvalid.Error()}, action.Invoke(context).action.meta.Messages.Get())
+}
+
 func TestComplete(t *testing.T) {
 	cmd := &cobra.Command{
 		Use: "test",

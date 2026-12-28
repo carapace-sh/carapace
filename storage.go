@@ -22,7 +22,7 @@ type entry struct {
 	dash          []Action
 	dashAny       *Action
 	preinvoke     func(cmd *cobra.Command, flag *pflag.Flag, action Action) Action
-	prerun        func(cmd *cobra.Command, args []string)
+	prerun        []func(cmd *cobra.Command, args []string) error
 	bridged       bool
 	initialized   bool
 
@@ -120,11 +120,16 @@ func (s _storage) getFlag(cmd *cobra.Command, name string) Action {
 	}
 }
 
-func (s _storage) preRun(cmd *cobra.Command, args []string) {
+func (s _storage) preRun(cmd *cobra.Command, args []string) error {
 	if entry := s.get(cmd); entry.prerun != nil {
 		LOG.Printf("executing PreRun for %#v with args %#v", cmd.Name(), args)
-		entry.prerun(cmd, args)
+		for _, f := range entry.prerun {
+			if err := f(cmd, args); err != nil {
+				return err
+			}
+		}
 	}
+	return nil
 }
 
 func (s _storage) preinvoke(cmd *cobra.Command, flag *pflag.Flag, action Action) Action {

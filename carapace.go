@@ -89,16 +89,16 @@ func Gen(cmd *cobra.Command, opts ...Option) *Carapace {
 
 // PreRun sets a function to be run before completion.
 func (c Carapace) PreRun(f func(cmd *cobra.Command, args []string)) {
-	if entry := storage.get(c.cmd); entry.prerun != nil {
-		_f := entry.prerun
-		entry.prerun = func(cmd *cobra.Command, args []string) {
-			// TODO yuck - probably best to append to a slice in storage
-			_f(cmd, args)
-			f(cmd, args)
-		}
-	} else {
-		entry.prerun = f
-	}
+	c.PreRunE(func(cmd *cobra.Command, args []string) error {
+		f(cmd, args)
+		return nil
+	})
+}
+
+// PreRunE runs before completion. An error stops later hooks and is shown as a completion message.
+func (c Carapace) PreRunE(f func(cmd *cobra.Command, args []string) error) {
+	entry := storage.get(c.cmd)
+	entry.prerun = append(entry.prerun, f)
 }
 
 // PreInvoke sets a function to alter actions before they are invoked.

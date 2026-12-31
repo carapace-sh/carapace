@@ -38,3 +38,19 @@ func TestDataDirs(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigDirs(t *testing.T) {
+	switch runtime.GOOS {
+	case "windows", "plan9", "darwin":
+		t.Skip("unix-specific test")
+	default:
+		t.Setenv("XDG_CONFIG_DIRS", "/config1:relative:/config2")
+		dirs, err := ConfigDirs()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(dirs) < 2 || dirs[0] != "/config1" || dirs[1] != "/config2" {
+			t.Fatalf("expected absolute XDG_CONFIG_DIRS entries first, got: %v", dirs)
+		}
+	}
+}

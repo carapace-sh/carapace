@@ -69,3 +69,18 @@ func TestEscape(t *testing.T) {
 		t.Errorf("Escape: expected %q, got %q", `plain`, got[1])
 	}
 }
+
+func TestToMultiPartsKeepsMeta(t *testing.T) {
+	_test := func(a Action, expected ...string) {
+		actual := a.MultiParts("/").Invoke(Context{}).value("export", "")
+		for _, e := range expected {
+			if !strings.Contains(actual, e) {
+				t.Errorf("expected '%v' in '%v'", e, actual)
+			}
+		}
+	}
+
+	_test(ActionMessage("failed to list branches"), `"messages":["failed to list branches"]`, `"values":[]`)
+	_test(ActionValues("a/b").Usage("remote/branch"), `"usage":"remote/branch"`, `"value":"a/"`)
+	_test(ActionValues("a/b"), `"messages":[]`, `"usage":""`, `"nospace":"/"`)
+}

@@ -186,6 +186,7 @@ func (ia InvokedAction) ToMultiPartsA(dividers ...string) Action {
 		}
 
 		a := Action{rawValues: vals}
+		a.meta.Merge(ia.action.meta) // keep messages and usage
 		for _, divider := range dividers {
 			if runes := []rune(divider); len(runes) == 0 {
 				a.meta.Nospace.Add('*')

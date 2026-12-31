@@ -62,7 +62,7 @@ Each arg in the main loop is classified into one of 5 categories:
 | 1 | **Flag argument** | `inFlag != nil && inFlag.Consumes(arg)` |
 | 2 | **Dash** | `arg == prefix+prefix` (e.g. `--` for `-`, `&&` for `&`) |
 | 3 | **Flag** | Starts with prefix char, flag parsing enabled, interspersed or no positionals yet |
-| 4 | **Subcommand** | Matches a subcommand name → **recurse** |
+| 4 | **Subcommand** | Matches a subcommand name AND no positionals consumed yet (cobra `Find` semantics: the first non-flag argument decides the command) → **recurse** |
 | 5 | **Positional** | Default |
 
 ### Subcommand Recursion

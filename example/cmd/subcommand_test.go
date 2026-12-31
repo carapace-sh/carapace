@@ -66,3 +66,24 @@ func TestSubcommand(t *testing.T) {
 			).ToA())
 	})
 }
+
+// a subcommand is only matched as first positional, mirroring cobra's Find
+// behavior (carapace-bin#4041: `docker buildx build` re-entered `docker build`
+// since the unknown `buildx` was skipped to match `build`)
+func TestSubcommandAfterPositional(t *testing.T) {
+	sandbox.Package(t, "github.com/carapace-sh/carapace/example")(func(s *sandbox.Sandbox) {
+		s.Run("unknown", "action", "").
+			Expect(carapace.ActionValues()) // no match: `action` is not a subcommand of a positional
+
+		s.Run("unknown", "unknown", "action", "").
+			Expect(carapace.ActionValues())
+
+		// flags and flag arguments don't block subcommand matching
+		s.Run("--unknown", "action", "").
+			Expect(carapace.ActionMessage("unknown flag: --unknown")) // flag parsing still applies when recursing
+
+		s.Run("--chdir", ".", "action", "").
+			Expect(carapace.ActionValues("embeddedP1", "embeddedPositional1").
+				Usage("action [pos1] [pos2] [--] [dashAny]..."))
+	})
+}

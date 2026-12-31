@@ -61,7 +61,10 @@ loop:
 			continue
 
 		// subcommand
-		case subcommand(cmd, arg) != nil:
+		// only matches when no positionals were consumed yet, mirroring cobra's
+		// Find behavior where the first non-flag argument decides the command
+		// (carapace-bin#4041: `docker buildx build` re-entered `docker build`)
+		case len(inPositionals) == 0 && subcommand(cmd, arg) != nil:
 			LOG.Printf("arg %#v is a subcommand\n", arg)
 
 			switch {

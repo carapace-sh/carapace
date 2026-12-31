@@ -40,6 +40,21 @@ func TestToMultiParts(t *testing.T) {
 	_test("C/d/1", `{"value":"C/d/1()2","display":"1()2","description":"withbrackets","style":"yellow"}`, "/")
 }
 
+func TestToMultiPartsKeepsMeta(t *testing.T) {
+	_test := func(a Action, expected ...string) {
+		actual := a.Invoke(Context{}).ToMultiPartsA("/").Invoke(Context{Value: ""}).value("export", "")
+		for _, e := range expected {
+			if !strings.Contains(actual, e) {
+				t.Errorf("expected '%v' in '%v'", e, actual)
+			}
+		}
+	}
+
+	_test(ActionMessage("failed to list branches"), `"messages":["failed to list branches"]`, `"values":[]`)
+	_test(ActionValues("a/b").Usage("remote/branch"), `"usage":"remote/branch"`, `"value":"a/"`)
+	_test(ActionValues("a/b"), `"messages":[]`, `"usage":""`, `"nospace":"/"`)
+}
+
 func TestQuote(t *testing.T) {
 	c := Context{}
 	a := ActionValues(`say "hi"`, `plain`).Invoke(c).Quote()

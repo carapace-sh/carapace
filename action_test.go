@@ -117,6 +117,34 @@ func TestPrefixAutoNoPrefix(t *testing.T) {
 	}
 }
 
+func TestPrefixKeepsMeta(t *testing.T) {
+	// the prefix doesn't match the completed value at all: no values are
+	// offered, but messages and usage of the wrapped action are still shown
+	invoked := ActionMessage("failed to list branches").Prefix("git:").Invoke(Context{Value: "main"})
+	if got := invoked.action.meta.Messages.Get(); len(got) != 1 || got[0] != "failed to list branches" {
+		t.Errorf("expected message to be kept, got %v", invoked.action.meta.Messages.Get())
+	}
+	if len(invoked.action.rawValues) != 0 {
+		t.Errorf("expected no values, got %v", invoked.action.rawValues)
+	}
+
+	invoked = ActionValues("a/b").Usage("remote/branch").Prefix("other/").Invoke(Context{Value: "main"})
+	if invoked.action.meta.Usage != "remote/branch" {
+		t.Errorf("expected usage to be kept, got %q", invoked.action.meta.Usage)
+	}
+	if len(invoked.action.rawValues) != 0 {
+		t.Errorf("expected no values, got %v", invoked.action.rawValues)
+	}
+
+	invoked = ActionValues("a/b").Prefix("other/").Invoke(Context{Value: "main"})
+	if got := invoked.action.meta.Messages.Get(); len(got) != 0 {
+		t.Errorf("expected no messages, got %v", got)
+	}
+	if len(invoked.action.rawValues) != 0 {
+		t.Errorf("expected no values, got %v", invoked.action.rawValues)
+	}
+}
+
 func TestRemovableWildcardIgnored(t *testing.T) {
 	a := ActionValues("foo").Removable('*')
 	if a.Invoke(Context{}).action.meta.Nospace.Matches("foo") {

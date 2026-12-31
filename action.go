@@ -298,7 +298,11 @@ func (a Action) Prefix(prefix string) Action {
 		case match.HasPrefix(prefix, c.Value):
 			c.Value = ""
 		default:
-			return ActionValues()
+			// no value can match the prefix, but messages and usage of the
+			// wrapped action should still be shown
+			invoked := a.Invoke(c)
+			invoked.action.rawValues = nil
+			return invoked.ToA()
 		}
 		return a.Invoke(c).Prefix(prefix).ToA()
 	})

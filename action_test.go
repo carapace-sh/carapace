@@ -350,7 +350,11 @@ func TestActionFilesChdir(t *testing.T) {
 
 	var expectedErrorMsg string
 	if runtime.GOOS == "windows" {
-		expectedErrorMsg = fmt.Sprintf("CreateFile %v: The system cannot find the file specified.", wd("nonexistent"))
+		// the error text differs between Go versions (CreateFile vs
+		// GetFileAttributesEx), so derive it from an actual stat call
+		if _, err := os.Stat(wd("nonexistent")); err != nil {
+			expectedErrorMsg = err.Error()
+		}
 	} else {
 		expectedErrorMsg = fmt.Sprintf("stat %v: no such file or directory", wd("nonexistent"))
 	}

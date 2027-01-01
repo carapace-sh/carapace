@@ -424,6 +424,16 @@ func TestActionExecCommand(t *testing.T) {
 	)
 }
 
+func TestActionSplitAfterVariable(t *testing.T) {
+	a := ActionValues("hello").Split("bash")
+	a.Invoke(Context{Value: "echo $HO", Env: []string{"HOME=/tmp"}})
+
+	invoked := a.Invoke(Context{Value: "echo he"})
+	if len(invoked.action.rawValues) != 1 || invoked.action.rawValues[0].Value != "echo hello " {
+		t.Errorf("rawValues = %v, want [echo hello ]", invoked.action.rawValues)
+	}
+}
+
 func TestActionSplitMultibytePrefix(t *testing.T) {
 	// Span offsets are rune-based; the completion prefix must slice the
 	// line by runes, not bytes (café is 4 runes, 5 bytes).

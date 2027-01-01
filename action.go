@@ -354,6 +354,7 @@ func (a Action) split(pipelines bool, formats ...shlex.Format) Action {
 	}
 
 	return ActionCallback(func(c Context) Action {
+		action := a
 		ctx := shlex.Complete(c.Value, format)
 
 		var context Context
@@ -374,7 +375,7 @@ func (a Action) split(pipelines bool, formats ...shlex.Format) Action {
 		if pipelines && ctx.IsRedirect {
 			LOG.Printf("completing files for redirect arg %#v", ctx.CurrentWord)
 			c.Value = ctx.CurrentWord
-			a = ActionFiles()
+			action = ActionFiles()
 		}
 
 		var variable *shlex.Variable
@@ -383,7 +384,7 @@ func (a Action) split(pipelines bool, formats ...shlex.Format) Action {
 			LOG.Printf("completing variable %#v", variable.Name)
 			prefix = prefixOf(variable.Span().Start)
 			c.Value = variable.Name
-			a = ActionCallback(func(c Context) Action {
+			action = ActionCallback(func(c Context) Action {
 				names := make([]string, 0)
 				for _, env := range c.Env {
 					if name := strings.SplitN(env, "=", 2)[0]; strings.HasPrefix(name, variable.Name) {
@@ -394,7 +395,7 @@ func (a Action) split(pipelines bool, formats ...shlex.Format) Action {
 			})
 		}
 
-		invoked := a.Invoke(c)
+		invoked := action.Invoke(c)
 		for index, value := range invoked.action.rawValues {
 			if variable != nil {
 				invoked.action.rawValues[index].Value = variable.Insert(value.Value)
